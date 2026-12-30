@@ -1138,7 +1138,7 @@
       state: 'idle', stateT: 0, stateDur: 0,
       walkPhase: 0, moveDur: 0, isSprinting: false, runBlend: 0, turnLean: 0,
       comboStep: 0, comboWindow: 0, autoComboLeft: 0, counterWindow: 0,
-      parryCooldown: 0, demoBellTimer: 15.0, bellCount: 0,
+      parryCooldown: 0, rollCooldown: 0, _doubleRollLeft: 0, demoBellTimer: 15.0, bellCount: 0,
       chargeTime: 0, chargeTier: 0, hitSet: new Set(),
       invulnT: 0, landSquash: 0, bellSwing: 0,
       kills: 0, parries: 0, autoDemo: false, demoCooldown: 0.35, softLock: true,
@@ -1675,10 +1675,21 @@
           Math.random() < 0.125) {
         triggerInkTaijiThrow();
       }
+      if (name === 'roll' && player.rollCooldown > 0) {
+        showCallout(`翻滾冷卻中（剩餘 ${player.rollCooldown.toFixed(1)}s）`);
+        return;
+      }
       if (cost > 0) player.ultGauge = Math.max(0, player.ultGauge - cost);
       if (name !== 'roll') faceNearestDragon();
       player.state = name; player.stateT = 0; player.stateDur = m.dur; player.hitSet.clear();
-      showCallout(m.label);
+      if (name === 'roll') {
+        const isDoubleRoll = Math.random() < 0.10;
+        player._doubleRollLeft = isDoubleRoll ? 1 : 0;
+        player.rollCooldown = isDoubleRoll ? 8.0 : 2.5;
+        showCallout(isDoubleRoll ? '② 輕功・二次連翻！（10% 觸發，冷卻 8 秒）' : m.label);
+      } else {
+        showCallout(m.label);
+      }
 
       if (name === 'evade' || name === 'roll') {
         player.invulnT = name === 'roll' ? 0.40 : 0.24; SFX.slash(false);
@@ -2373,7 +2384,7 @@
         }
           } else {
             const rawSeq = ['comboA', 'comboB', 'comboC', 'chargeUlt', 'roll', 'chargeLight', 'evade', 'comboUlt', 'spinDrag'];
-            const seq = rawSeq.filter(mv => player.ultGauge >= (MOVE_META[mv]?.cost || 0));
+            const seq = rawSeq.filter(mv => player.ultGauge >= (MOVE_META[mv]?.cost || 0) && (mv !== 'roll' || player.rollCooldown <= 0));
             const pick = seq[Math.floor(Math.random() * seq.length)] || 'comboA';
             startMove(pick);
             player.demoCooldown = pick.includes('Ult') ? 1.15 : (pick === 'spinDrag' ? 2.05 : 0.72);
@@ -2431,6 +2442,7 @@
       // Combat FSM Update
       if (player.invulnT > 0) player.invulnT -= rawDt;
       if (player.parryCooldown > 0) player.parryCooldown -= rawDt;
+      if (player.rollCooldown > 0) player.rollCooldown = Math.max(0, player.rollCooldown - rawDt);
       if (player.comboWindow > 0) { player.comboWindow -= rawDt; if (player.comboWindow <= 0) player.comboStep = 0; }
       if (player.counterWindow > 0) player.counterWindow -= rawDt;
 
@@ -2515,6 +2527,13 @@
             if (player.state === 'comboA') { player.comboStep = 2; startMove('comboB'); }
             else if (player.state === 'comboB') { player.comboStep = 3; startMove('comboC'); }
             else { player.state = 'idle'; }
+          } else if (player.state === 'roll' && player._doubleRollLeft > 0) {
+            player._doubleRollLeft--;
+            player.stateT = 0;
+            player.invulnT = 0.42;
+            SFX.slash(false);
+            spawnDust(player.pos.x, player.pos.z, 3, 1.2);
+            spawnSparks(player.pos.x, 0.5, player.pos.z, 0x93c5fd, 8);
           } else {
             player.state = 'idle'; player.chargeTier = 0;
             if (bulletTimeStage > 0) {
@@ -3062,7 +3081,10 @@
       for (const btn of document.querySelectorAll('#quickMoves button[data-mv]')) {
         const mv = btn.dataset.mv;
         const cost = MOVE_META[mv]?.cost || 0;
-        btn.style.opacity = (cost > 0 && player.ultGauge < cost) ? '0.42' : '1.0';
+        if (mv === 'roll') {
+          btn.textContent = player.rollCooldown > 0 ? `② 翻滾(${Math.ceil(player.rollCooldown)}s)` : '② 翻滾(氣12)';
+        }
+        btn.style.opacity = ((cost > 0 && player.ultGauge < cost) || (mv === 'roll' && player.rollCooldown > 0)) ? '0.42' : '1.0';
       }
 
       renderer.render(scene, camera);
