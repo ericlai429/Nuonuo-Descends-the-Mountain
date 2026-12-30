@@ -723,7 +723,7 @@
       sh.rotation.x = -Math.PI / 2; sh.position.y = 0.015;
       root.add(body, head, tail, sh);
       scene.add(root);
-      return { root, head, tail, legs, pos: new THREE.Vector3(), yaw: 0, timer: 0, atkCD: 0, targetIdx: 0 };
+      return { root, head, tail, legs, pos: new THREE.Vector3(), yaw: 0, timer: 0, atkCD: 0, targetIdx: 0, isDabai: false };
     })();
 
     function spawnFireball(x, y, z, vx, vy, vz) {
@@ -799,6 +799,7 @@
       state: 'idle', stateT: 0, stateDur: 0,
       walkPhase: 0, moveDur: 0, isSprinting: false, runBlend: 0, turnLean: 0,
       comboStep: 0, comboWindow: 0, autoComboLeft: 0, counterWindow: 0,
+      parryCooldown: 0, demoBellTimer: 15.0, bellCount: 0,
       chargeTime: 0, chargeTier: 0, hitSet: new Set(),
       invulnT: 0, landSquash: 0, bellSwing: 0,
       kills: 0, parries: 0, autoDemo: false, demoCooldown: 0.35, softLock: true,
@@ -1288,13 +1289,25 @@
 
     function triggerBell() {
       SFX.unlock(); SFX.bell(); player.bellSwing = 1.0;
-      showCallout('🔔 小銅鈴響起！靈獸「小白」破空助戰！');
-      spawnSparks(player.pos.x, 0.85, player.pos.z, 0xfde047, 14);
-      spawnShockwaveRing(player.pos.x, player.pos.z, 0xfde047, 3.6);
-      xiaobai.pos.set(player.pos.x + Math.cos(player.yaw) * 1.1, 0, player.pos.z - Math.sin(player.yaw) * 1.1);
-      xiaobai.timer = 8.5;
+      player.bellCount++;
+      const isDabai = (player.bellCount % 3 === 0);
+      xiaobai.isDabai = isDabai;
+      xiaobai.root.scale.setScalar(isDabai ? 4.0 : 1.0);
+      xiaobai.pos.set(player.pos.x + Math.cos(player.yaw) * (isDabai ? 2.0 : 1.1), 0, player.pos.z - Math.sin(player.yaw) * (isDabai ? 2.0 : 1.1));
+      xiaobai.timer = isDabai ? 10.0 : 8.5;
       xiaobai.atkCD = 0.25;
       xiaobai.root.visible = true;
+      if (isDabai) {
+        showCallout('🔔 銅鈴三響！4倍巨型爆擊靈獸「大白」降臨！');
+        camShake = 0.20;
+        triggerImpactFlash();
+        spawnSparks(player.pos.x, 1.2, player.pos.z, 0xfde047, 24);
+        spawnShockwaveRing(player.pos.x, player.pos.z, 0xef4444, 6.5);
+      } else {
+        showCallout(`🔔 小銅鈴響起！靈獸「小白」破空助戰！（第 ${player.bellCount % 3}/3 次）`);
+        spawnSparks(player.pos.x, 0.85, player.pos.z, 0xfde047, 14);
+        spawnShockwaveRing(player.pos.x, player.pos.z, 0xfde047, 3.6);
+      }
     }
 
     // =========================================================================
@@ -1321,8 +1334,15 @@
     }
 
     function triggerGuardOrParry() {
-      const parryHit = dragons.some(d => (d.aiState === 'telegraph' || d.aiState === 'fireWindup') && d.aiT > 0.25 && d.pos.distanceTo(player.pos) < 4.2);
-      if (parryHit) {
+      const parriedDragon = (player.parryCooldown <= 0 && player.state !== 'parry')
+        ? dragons.find(d => (d.aiState === 'telegraph' || d.aiState === 'fireWindup') && !d.didHitThisStrike && d.aiT > 0.25 && d.pos.distanceTo(player.pos) < 4.2)
+        : null;
+      if (parriedDragon) {
+        player.parryCooldown = 1.15;
+        parriedDragon.aiState = 'hit';
+        parriedDragon.aiT = 0;
+        parriedDragon.dizzyT = 0.85;
+        parriedDragon.didHitThisStrike = true;
         SFX.parry(); player.parries++; player.counterWindow = 0.85;
         player.ultGauge = Math.min(100, player.ultGauge + 25);
         timeScale = 0.28; setTimeout(() => { if (bulletTimeStage === 0) timeScale = 1.0; }, 160);
@@ -1433,6 +1453,7 @@
     });
     document.getElementById('btnAutoDemo').onclick = (e) => {
       player.autoDemo = !player.autoDemo;
+      if (player.autoDemo) player.demoBellTimer = 15.0;
       e.target.classList.toggle('active', player.autoDemo);
       e.target.textContent = player.autoDemo ? '自動演示中' : '電影自動演示';
     };
@@ -1917,11 +1938,16 @@
       // Auto-Demo AI
       if (player.autoDemo && dragons.length > 0) {
         player.demoCooldown -= rawDt;
+        player.demoBellTimer -= rawDt;
+        if (player.demoBellTimer <= 0) {
+          triggerBell();
+          player.demoBellTimer = 15.0;
+        }
         let nearest = dragons[0];
         for (const d of dragons) if (d.pos.distanceTo(player.pos) < nearest.pos.distanceTo(player.pos)) nearest = d;
         const dist = nearest.pos.distanceTo(player.pos);
-        if (nearest.aiState === 'telegraph' && nearest.aiT > 0.34 && dist < 3.5) {
-          triggerGuardOrParry(); player.demoCooldown = 0.45;
+        if (player.demoCooldown <= 0 && player.parryCooldown <= 0 && (player.state === 'idle' || player.state === 'move') && nearest.aiState === 'telegraph' && nearest.aiT > 0.34 && dist < 3.5) {
+          triggerGuardOrParry(); player.demoCooldown = 0.55;
         } else if (player.demoCooldown <= 0 && (player.state === 'idle' || player.state === 'move')) {
           if (player.counterWindow > 0) { startMove('counter'); player.demoCooldown = 0.52; }
           else if (dist > 2.6) {
@@ -1996,6 +2022,7 @@
 
       // Combat FSM Update
       if (player.invulnT > 0) player.invulnT -= rawDt;
+      if (player.parryCooldown > 0) player.parryCooldown -= rawDt;
       if (player.comboWindow > 0) { player.comboWindow -= rawDt; if (player.comboWindow <= 0) player.comboStep = 0; }
       if (player.counterWindow > 0) player.counterWindow -= rawDt;
 
@@ -2394,7 +2421,7 @@
         }
       }
 
-      // Round 3: Update Spirit White Wolf「小白」Companion AI
+      // Round 3: Update Spirit White Wolf「小白 / 4倍巨型爆擊大白」Companion AI
       if (xiaobai.timer > 0) {
         xiaobai.timer -= dt;
         xiaobai.atkCD -= dt;
@@ -2403,27 +2430,41 @@
           const dx = tgt.pos.x - xiaobai.pos.x, dz = tgt.pos.z - xiaobai.pos.z;
           const dLen = Math.hypot(dx, dz);
           xiaobai.yaw = Math.atan2(dx, dz);
-          if (dLen > 1.25) {
-            xiaobai.pos.x += (dx / dLen) * 8.6 * dt;
-            xiaobai.pos.z += (dz / dLen) * 8.6 * dt;
+          const reach = xiaobai.isDabai ? 2.8 : 1.35;
+          if (dLen > reach) {
+            xiaobai.pos.x += (dx / dLen) * (xiaobai.isDabai ? 9.8 : 8.6) * dt;
+            xiaobai.pos.z += (dz / dLen) * (xiaobai.isDabai ? 9.8 : 8.6) * dt;
           } else if (xiaobai.atkCD <= 0) {
-            xiaobai.atkCD = 0.95;
-            tgt.hp = Math.max(0, tgt.hp - 25); tgt.hitFlash = 0.16; tgt.dizzyT = 0.8;
-            SFX.hit(false);
-            spawnSparks(tgt.pos.x, 0.9, tgt.pos.z, 0xfef08a, 8);
-            spawnFloatingText(tgt.pos.x, 1.85, tgt.pos.z, '小白! -25', '#fde047', 1.1);
+            xiaobai.atkCD = xiaobai.isDabai ? 0.85 : 0.95;
+            const dmg = xiaobai.isDabai ? 85 : 25;
+            tgt.hp = Math.max(0, tgt.hp - dmg);
+            tgt.hitFlash = xiaobai.isDabai ? 1.0 : 0.16;
+            tgt.dizzyT = xiaobai.isDabai ? 1.1 : 0.45;
+            const kbMag = xiaobai.isDabai ? 11.0 : 4.5;
+            if (dLen > 1e-4) tgt.knockVel.set((dx / dLen) * kbMag, 0, (dz / dLen) * kbMag);
+            if (xiaobai.isDabai) {
+              SFX.crack(); camShake = 0.16; triggerImpactFlash();
+              spawnGroundCrack(tgt.pos.x, tgt.pos.z, 1.1);
+              spawnShockwaveRing(tgt.pos.x, tgt.pos.z, 0xef4444, 4.5);
+              spawnSparks(tgt.pos.x, 1.2, tgt.pos.z, 0xef4444, 16);
+              spawnFloatingText(tgt.pos.x, 2.2, tgt.pos.z, `大白爆擊! -${dmg}`, '#ef4444', 1.45);
+            } else {
+              SFX.hit(false);
+              spawnSparks(tgt.pos.x, 0.9, tgt.pos.z, 0xfef08a, 8);
+              spawnFloatingText(tgt.pos.x, 1.85, tgt.pos.z, `小白! -${dmg}`, '#fde047', 1.1);
+            }
             if (tgt.hp <= 0) { tgt.aiState = 'dead'; tgt.aiT = 0; player.kills++; }
             xiaobai.targetIdx = (xiaobai.targetIdx + 1) % dragons.length;
           }
         }
-        const xbBounce = Math.abs(Math.sin(t * 14)) * 0.16;
+        const xbBounce = Math.abs(Math.sin(t * 14)) * (xiaobai.isDabai ? 0.36 : 0.16);
         xiaobai.root.position.set(xiaobai.pos.x, xbBounce, xiaobai.pos.z);
         xiaobai.root.rotation.y = xiaobai.yaw;
         xiaobai.tail.rotation.y = Math.sin(t * 18) * 0.45;
         xiaobai.legs.forEach((lg, li) => { lg.rotation.x = Math.sin(t * 16 + (li < 2 ? 0 : Math.PI)) * 0.55; });
         if (xiaobai.timer <= 0) {
           xiaobai.root.visible = false;
-          spawnSparks(xiaobai.pos.x, 0.5, xiaobai.pos.z, 0xfde047, 10);
+          spawnSparks(xiaobai.pos.x, xiaobai.isDabai ? 1.2 : 0.5, xiaobai.pos.z, 0xfde047, 10);
         }
       }
 
