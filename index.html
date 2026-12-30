@@ -7,7 +7,7 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     html, body {
-      width: 100%; height: 100dvh; overflow: hidden;
+      width: 100%; height: 100vh; height: 100dvh; overflow: hidden;
       background: #0d1522;
       color: #e6ecf8;
       font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
@@ -15,7 +15,7 @@
     }
     canvas#gl {
       position: fixed; inset: 0;
-      width: 100%; height: 100dvh;
+      width: 100%; height: 100vh; height: 100dvh;
       display: block;
       touch-action: none;
       cursor: crosshair;
@@ -154,7 +154,17 @@
       position: absolute; left: 50%; top: 50%;
       width: 44px; height: 44px; margin-left: -22px; margin-top: -22px;
       border-radius: 50%; background: rgba(253, 224, 71, 0.82); border: 2px solid #fff;
+      transition: background 0.12s, box-shadow 0.12s;
     }
+    @keyframes joyBuzz {
+      0%   { transform: translate(0, 0) scale(1); }
+      35%  { transform: translate(1.5px, -1px) scale(1.03); }
+      70%  { transform: translate(-1.5px, 1px) scale(0.98); }
+      100% { transform: translate(0, 0) scale(1); }
+    }
+    .joy-zone.active { border-color: rgba(253, 224, 71, 0.85); box-shadow: 0 0 16px rgba(253, 224, 71, 0.28); }
+    .joy-zone.buzz { animation: joyBuzz 0.11s ease-out; }
+    .joy-knob.sprint { background: radial-gradient(circle at 35% 35%, #fef08a, #f59e0b); box-shadow: 0 0 14px rgba(251, 191, 36, 0.75); }
     .pad-right.abc-arc {
       position: fixed;
       right: max(14px, env(safe-area-inset-right));
@@ -295,41 +305,59 @@
        iPhone Portrait "3D Mini-TV" Upper-Half Viewport + Landscape Fullscreen
        ===================================================================== */
     #tvHint { display: none; }
+    #tvStatus {
+      position: fixed; left: 50%; top: 22vh; transform: translate(-50%, -50%);
+      padding: 6px 14px; border-radius: 999px;
+      background: rgba(11, 16, 28, 0.86); border: 1px solid rgba(246, 213, 122, 0.45);
+      color: #fde68a; font-size: 12px; font-weight: 700; z-index: 35; pointer-events: none;
+    }
     body.portrait-tv {
       background: radial-gradient(circle at 50% 25%, #162238 0%, #090d16 70%, #05070c 100%);
     }
     body.portrait-tv canvas#gl {
-      top: max(58px, calc(env(safe-area-inset-top) + 52px));
-      left: 8px; right: 8px; bottom: auto;
-      width: calc(100vw - 16px);
-      height: min(43dvh, calc((100vw - 16px) * 0.62));
+      top: max(6px, env(safe-area-inset-top));
+      left: 6px; right: 6px; bottom: auto;
+      width: calc(100vw - 12px);
+      height: 42vh;
+      height: min(44dvh, calc((100vw - 12px) * 0.72));
       border-radius: 14px;
-      border: 2px solid rgba(246, 213, 122, 0.58);
+      border: 2px solid rgba(246, 213, 122, 0.62);
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78), 0 0 18px rgba(246, 213, 122, 0.16);
     }
     body.portrait-tv #impactFlash,
     body.portrait-tv #threatOverlay {
-      top: max(58px, calc(env(safe-area-inset-top) + 52px));
-      left: 8px; right: 8px; bottom: auto;
-      width: calc(100vw - 16px);
-      height: min(43dvh, calc((100vw - 16px) * 0.62));
+      top: max(6px, env(safe-area-inset-top));
+      left: 6px; right: 6px; bottom: auto;
+      width: calc(100vw - 12px);
+      height: 42vh;
+      height: min(44dvh, calc((100vw - 12px) * 0.72));
       border-radius: 14px; overflow: hidden;
     }
+    body.portrait-tv .topbar {
+      top: calc(max(6px, env(safe-area-inset-top)) + min(44dvh, calc((100vw - 12px) * 0.72)) + 6px);
+      left: 6px; right: 6px;
+      padding: 4px 8px; gap: 4px; border-radius: 8px;
+    }
+    body.portrait-tv .topbar .brand { font-size: 11px; }
+    body.portrait-tv .topbar .bar-bg { width: 58px; height: 6px; }
+    body.portrait-tv .topbar .score-pill { font-size: 10px; padding: 1px 6px; }
+    body.portrait-tv .topbar button { padding: 3px 6px; font-size: 10px; }
+    body.portrait-tv #btnDojo,
+    body.portrait-tv #btnBlood,
+    body.portrait-tv #btnTouch,
+    body.portrait-tv #btnHair,
+    body.portrait-tv #btnTheme,
+    body.portrait-tv #btnLock,
+    body.portrait-tv #btnDevMoves { display: none; }
     body.portrait-tv .cinema-bar.bot { display: none; }
     body.portrait-tv #moveCallout {
-      top: calc(max(58px, calc(env(safe-area-inset-top) + 52px)) + 8px);
-      font-size: 12px; padding: 4px 12px;
+      top: calc(max(6px, env(safe-area-inset-top)) + 8px);
+      font-size: 11.5px; padding: 3px 10px;
     }
-    body.portrait-tv #tvHint {
-      display: block;
-      position: fixed;
-      top: calc(max(58px, calc(env(safe-area-inset-top) + 52px)) + min(43dvh, calc((100vw - 16px) * 0.62)) + 5px);
-      left: 0; right: 0; text-align: center;
-      font-size: 10px; color: #94a3b8; pointer-events: none; z-index: 22;
-    }
+    body.portrait-tv #tvHint { display: none; }
     body.portrait-tv #dojoPanel {
-      top: calc(max(58px, calc(env(safe-area-inset-top) + 52px)) + min(43dvh, calc((100vw - 16px) * 0.62)) + 24px);
-      left: 10px; right: 10px; width: auto; max-width: none; padding: 6px 8px;
+      top: calc(max(6px, env(safe-area-inset-top)) + min(44dvh, calc((100vw - 12px) * 0.72)) + 48px);
+      left: 8px; right: 8px; width: auto; max-width: none; padding: 6px 8px;
     }
     #portraitMidDock { display: none; }
     body.portrait-tv #portraitMidDock {
@@ -397,6 +425,7 @@
   </div>
 
   <div id="moveCallout">待機</div>
+  <div id="tvStatus">載入武當太極陣 3D 場景中...</div>
   <div id="tvHint">📺 3D小電視投影視埠（橫握 iPhone 自動全螢幕）</div>
 
   <div id="dojoPanel">
@@ -453,15 +482,19 @@
   </script>
 
   <script type="module">
-    import * as THREE from 'three';
+    import * as THREE from './vendor/three.module.js';
     import { GLTFLoader } from './vendor/GLTFLoader.js';
     import * as SkeletonUtils from './vendor/SkeletonUtils.js';
+    window.addEventListener('error', (ev) => {
+      const st = document.getElementById('tvStatus');
+      if (st) { st.style.display = 'block'; st.textContent = `畫面錯誤: ${ev.message || 'WebGL/JS'}`; }
+    });
     const IN_KNIGHT_DEMO = location.pathname.includes('/knight3d_demo/');
     const ASSETS = {
       nuonuo:  IN_KNIGHT_DEMO ? './assets/models/face_lab/female_nuonuo_rigged.glb?v=mhw_master9' : './models/nuonuo.nmc?v=1',
       hair:    IN_KNIGHT_DEMO ? './assets/models/hair/hair_f01_nuonuo_fitted.glb' : './models/hair.nmc?v=1',
-      dragon:  IN_KNIGHT_DEMO ? './assets/models/face_lab/q_gold_dragon_rigged.glb' : './models/dragon.nmc?v=1',
-      xiaobai: IN_KNIGHT_DEMO ? './assets/models/face_lab/xiaobai_wolf.glb?v=2' : './models/xiaobai.nmc?v=2',
+      dragon:  IN_KNIGHT_DEMO ? './assets/models/face_lab/q_gold_dragon_rigged.glb?v=eyepop1' : './models/dragon.nmc?v=3',
+      xiaobai: IN_KNIGHT_DEMO ? './assets/models/face_lab/xiaobai_wolf.glb?v=rig3' : './models/xiaobai.nmc?v=3',
     };
     const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || ('ontouchstart' in window && window.innerWidth < 1024);
     const TARGET_FPS = IS_MOBILE ? 35 : 45;
@@ -493,7 +526,8 @@
       }
       const rect = canvasEl.getBoundingClientRect();
       const cw = Math.max(1, Math.round(rect.width || vw));
-      const ch = Math.max(1, Math.round(rect.height || vh));
+      let ch = Math.max(1, Math.round(rect.height || vh));
+      if (isPortrait && ch < 120) ch = Math.max(200, Math.round(vh * 0.42));
       camera.aspect = cw / ch;
       camera.updateProjectionMatrix();
       renderer.setSize(cw, ch, false);
@@ -654,6 +688,7 @@
         crack:  () => { tone(95, 24, 0.45, 'sawtooth', 0.28); tone(160, 38, 0.35, 'triangle', 0.22); },
         bullet: () => tone(420, 95, 0.55, 'sine', 0.16),
         bell:   () => { tone(1760, 1740, 0.42, 'sine', 0.14); tone(2640, 2600, 0.32, 'sine', 0.09, 0.05); },
+        joyTick: (strong = false) => tone(strong ? 92 : 75, 42, 0.022, 'sine', strong ? 0.10 : 0.06),
         charge: (tier) => tone(220 + tier * 110, 320 + tier * 140, 0.12, 'sine', 0.08),
         toggleBgm: () => {
           bgmEnabled = !bgmEnabled;
@@ -1335,7 +1370,7 @@
       sh.rotation.x = -Math.PI / 2; sh.position.y = 0.015;
       root.add(body, head, tail, sh);
       scene.add(root);
-      return { root, body, head, tail, legs, model: null, pos: new THREE.Vector3(), yaw: 0, timer: 0, atkCD: 0, targetIdx: 0, isDabai: false };
+      return { root, body, head, tail, legs, model: null, bones: {}, restQ: {}, runPhase: 0, pounceT: 0, pos: new THREE.Vector3(), yaw: 0, timer: 0, atkCD: 0, targetIdx: 0, isDabai: false };
     })();
     function spawnFireball(x, y, z, vx, vy, vz) {
       const slot = fireballPool.find(f => f.life <= 0) || fireballPool[0];
@@ -1566,14 +1601,31 @@
       const extrasGrp = new THREE.Group(); extrasGrp.visible = false;
       const wMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
       const pMat = new THREE.MeshBasicMaterial({ color: 0x111118 });
+      const sockMat = new THREE.MeshBasicMaterial({ color: 0x160a10, side: THREE.DoubleSide });
+      const stalkMat = new THREE.MeshBasicMaterial({ color: 0xffe0e6 });
+      const eyeSockets = [];
+      const eyePopPair = [];
       for (const sx of [-1, 1]) {
-        const sc = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), wMat); sc.position.set(sx * 0.20, 1.24, 0.34);
-        const pu = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), pMat); pu.position.set(sx * 0.20, 1.30, 0.40);
-        extrasGrp.add(sc, pu);
+        const sock = new THREE.Mesh(new THREE.CircleGeometry(0.074, 14), sockMat);
+        sock.position.set(sx * 0.212, 1.068, 0.515);
+        extrasGrp.add(sock);
+        eyeSockets.push(sock);
+        const popGrp = new THREE.Group();
+        const basePos = new THREE.Vector3(sx * 0.212, 1.068, 0.532);
+        popGrp.position.copy(basePos);
+        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.022, 0.14, 6), stalkMat);
+        stalk.rotation.x = Math.PI / 2;
+        stalk.position.z = -0.07;
+        const sc = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 10), wMat);
+        const pu = new THREE.Mesh(new THREE.SphereGeometry(0.044, 8, 8), pMat);
+        pu.position.set(0, 0.012, 0.068);
+        popGrp.add(stalk, sc, pu);
+        extrasGrp.add(popGrp);
+        eyePopPair.push({ grp: popGrp, basePos, side: sx });
       }
       const tongue = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.18, 4, 8), new THREE.MeshStandardMaterial({ color: 0xff4f79, emissive: 0x4a0b1d }));
-      tongue.position.set(0, 0.99, 0.45); tongue.rotation.x = 0.85;
-      const stars = new THREE.Group(); stars.position.set(0, 1.88, 0.05);
+      tongue.position.set(0, 0.90, 0.56); tongue.rotation.x = 0.85;
+      const stars = new THREE.Group(); stars.position.set(0, 1.72, 0.08);
       const sMat = new THREE.MeshBasicMaterial({ color: 0xffe44d });
       for (let k = 0; k < 3; k++) {
         const a = (k / 3) * Math.PI * 2;
@@ -1599,7 +1651,7 @@
         new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
       );
       dangerRing.rotation.x = -Math.PI / 2; dangerRing.position.y = 0.03; dangerRing.visible = false;
-      return { extrasGrp, stars, hpBarGrp, hpFill: fill, shadowMesh, dangerRing };
+      return { extrasGrp, eyeSockets, eyePopPair, tongue, stars, hpBarGrp, hpFill: fill, shadowMesh, dangerRing };
     }
     function spawnDragonAtAngle(d, ang, radius = 8.4) {
       d.pos.set(Math.cos(ang) * radius, 0, Math.sin(ang) * radius);
@@ -1641,7 +1693,13 @@
       ]);
       if (xGltf && xGltf.scene) {
         const xm = xGltf.scene;
+        xiaobai.bones = {};
+        xiaobai.restQ = {};
         xm.traverse((o) => {
+          if (o.isBone) {
+            xiaobai.bones[o.name] = o;
+            xiaobai.restQ[o.name] = o.quaternion.clone();
+          }
           if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; }
         });
         xiaobai.body.visible = false;
@@ -1885,7 +1943,7 @@
       };
       DRAGON_CONFIGS.forEach((cfg, idx) => {
         const clone = SkeletonUtils.clone(dGltf.scene);
-        const dBones = {}, dRest = {}, mats = [];
+        const dBones = {}, dRest = {}, mats = [], eyeMorphs = [];
         clone.traverse((o) => {
           if (o.isBone) { dBones[o.name] = o; dRest[o.name] = o.quaternion.clone(); }
           if (o.isMesh) {
@@ -1894,13 +1952,30 @@
             o.material.color.lerp(new THREE.Color(cfg.tint), 0.55);
             o.material.userData.baseEmissive = o.material.emissive ? o.material.emissive.clone() : new THREE.Color(0x000000);
             mats.push(o.material);
+            if (o.morphTargetDictionary && 'EyesPopOut' in o.morphTargetDictionary && o.morphTargetInfluences) {
+              eyeMorphs.push({ mesh: o, idx: o.morphTargetDictionary.EyesPopOut });
+            }
           }
         });
         const root = new THREE.Group();
         root.add(clone);
+        clone.updateMatrixWorld(true);
         const ui = createDragonExtrasAndHpBar();
         if (dBones.Head) {
-          ui.extrasGrp.position.set(0, -0.85, 0.05);
+          dBones.Head.updateMatrixWorld(true);
+          ui.eyeSockets.forEach((sock, si) => {
+            const sx = si === 0 ? -1 : 1;
+            const localPos = dBones.Head.worldToLocal(new THREE.Vector3(sx * 0.212, 1.068, 0.515));
+            sock.position.copy(localPos);
+          });
+          ui.eyePopPair.forEach((ep) => {
+            const localPos = dBones.Head.worldToLocal(new THREE.Vector3(ep.side * 0.212, 1.068, 0.532));
+            ep.basePos.copy(localPos);
+            ep.grp.position.copy(localPos);
+          });
+          ui.tongue.position.copy(dBones.Head.worldToLocal(new THREE.Vector3(0, 0.90, 0.56)));
+          ui.stars.position.copy(dBones.Head.worldToLocal(new THREE.Vector3(0, 1.72, 0.08)));
+          ui.extrasGrp.position.set(0, 0, 0);
           dBones.Head.add(ui.extrasGrp);
         } else {
           root.add(ui.extrasGrp);
@@ -1908,8 +1983,8 @@
         root.add(ui.hpBarGrp, ui.shadowMesh, ui.dangerRing);
         scene.add(root);
         const dObj = {
-          id: idx, name: cfg.name, root, model: clone, bones: dBones, rest: dRest, mats,
-          extrasGrp: ui.extrasGrp, stars: ui.stars, hpBarGrp: ui.hpBarGrp, hpFill: ui.hpFill,
+          id: idx, name: cfg.name, root, model: clone, bones: dBones, rest: dRest, mats, eyeMorphs,
+          extrasGrp: ui.extrasGrp, eyePopPair: ui.eyePopPair, stars: ui.stars, hpBarGrp: ui.hpBarGrp, hpFill: ui.hpFill,
           shadowMesh: ui.shadowMesh, dangerRing: ui.dangerRing,
           pos: new THREE.Vector3(), yaw: 0, hp: 100, maxHp: 100,
           mass: 5.0, pushR: 0.80, hurtR: 0.95,
@@ -1920,8 +1995,14 @@
         spawnDragonAtAngle(dObj, (idx / 3) * Math.PI * 2 + 0.4, 6.8);
         dragons.push(dObj);
       });
+      const stEl = document.getElementById('tvStatus');
+      if (stEl) stEl.style.display = 'none';
     }
-    loadCombatCast().catch((e) => console.error('Model load error:', e));
+    loadCombatCast().catch((e) => {
+      console.error('Model load error:', e);
+      const stEl = document.getElementById('tvStatus');
+      if (stEl) { stEl.style.display = 'block'; stEl.textContent = `模型載入失敗: ${e?.message || e}`; }
+    });
     let hitstopT = 0, timeScale = 1.0, bulletTimeStage = 0, camShake = 0, calloutTimer = 0;
     function showCallout(text) {
       const el = document.getElementById('moveCallout');
@@ -2244,7 +2325,7 @@
       }
     }
     const keys = {}, joyVec = { x: 0, y: 0 }, gpVec = { x: 0, y: 0 };
-    const camState = { yaw: 0.35, pitch: 0.34, dist: 7.4, bulletOrbit: 0 };
+    const camState = { yaw: 0.35, pitch: 0.34, dist: 10.4, bulletOrbit: 0 };
     let rmbDown = false, rmbMoved = false, rmbStartX = 0, rmbStartY = 0;
     function isMovingInput() {
       const mx = joyVec.x + gpVec.x + (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
@@ -2449,7 +2530,7 @@
       }
     });
     canvasEl.addEventListener('wheel', (e) => {
-      e.preventDefault(); camState.dist = Math.max(4.5, Math.min(16.0, camState.dist + e.deltaY * 0.008));
+      e.preventDefault(); camState.dist = Math.max(4.5, Math.min(20.0, camState.dist + e.deltaY * 0.008));
     }, { passive: false });
     const touchEl = document.getElementById('touchControls');
     document.getElementById('btnTouch').onclick = (e) => {
@@ -2469,7 +2550,14 @@
       renderDojoUI();
     };
     const joyZone = document.getElementById('joyZone'), joyKnob = document.getElementById('joyKnob');
-    let joyPid = null;
+    let joyPid = null, lastJoySector = -1, lastJoySprint = false;
+    function triggerJoyHaptic(ms = 10, strong = false) {
+      if (navigator.vibrate) try { navigator.vibrate(ms); } catch {}
+      SFX.joyTick(strong);
+      joyZone.classList.remove('buzz');
+      void joyZone.offsetWidth;
+      joyZone.classList.add('buzz');
+    }
     function updateJoy(cx, cy) {
       const rect = joyZone.getBoundingClientRect();
       const ox = rect.left + rect.width * 0.5, oy = rect.top + rect.height * 0.5;
@@ -2478,10 +2566,32 @@
       if (len > maxR) { dx = (dx / len) * maxR; dy = (dy / len) * maxR; }
       joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
       joyVec.x = dx / maxR; joyVec.y = dy / maxR;
+      const mag = Math.hypot(joyVec.x, joyVec.y);
+      const sector = mag > 0.25 ? Math.round(((Math.atan2(dy, dx) + Math.PI) / (Math.PI * 2)) * 8) % 8 : -1;
+      const sprinting = mag > 0.78;
+      if (sector !== -1 && sector !== lastJoySector) triggerJoyHaptic(8, false);
+      if (sprinting && !lastJoySprint) triggerJoyHaptic(18, true);
+      joyKnob.classList.toggle('sprint', sprinting);
+      lastJoySector = sector;
+      lastJoySprint = sprinting;
     }
-    joyZone.addEventListener('pointerdown', (e) => { e.stopPropagation(); SFX.unlock(); joyPid = e.pointerId; joyZone.setPointerCapture(e.pointerId); updateJoy(e.clientX, e.clientY); });
+    function resetJoy() {
+      joyPid = null; joyVec.x = 0; joyVec.y = 0;
+      lastJoySector = -1; lastJoySprint = false;
+      joyKnob.style.transform = 'translate(0,0)';
+      joyZone.classList.remove('active', 'buzz');
+      joyKnob.classList.remove('sprint');
+    }
+    joyZone.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); SFX.unlock();
+      joyPid = e.pointerId; joyZone.setPointerCapture(e.pointerId);
+      joyZone.classList.add('active');
+      triggerJoyHaptic(14, false);
+      updateJoy(e.clientX, e.clientY);
+    });
     joyZone.addEventListener('pointermove', (e) => { if (e.pointerId === joyPid) updateJoy(e.clientX, e.clientY); });
-    joyZone.addEventListener('pointerup', (e) => { if (e.pointerId === joyPid) { joyPid = null; joyVec.x = 0; joyVec.y = 0; joyKnob.style.transform = 'translate(0,0)'; } });
+    joyZone.addEventListener('pointerup', (e) => { if (e.pointerId === joyPid) resetJoy(); });
+    joyZone.addEventListener('pointercancel', (e) => { if (e.pointerId === joyPid) resetJoy(); });
     const btnAEl = document.getElementById('btnA');
     const btnBEl = document.getElementById('btnB');
     const btnCEl = document.getElementById('btnC');
@@ -3589,8 +3699,24 @@
         d.hpFill.scale.x = hpRatio;
         d.hpFill.position.x = -(1 - hpRatio) * 0.49;
         d.hpBarGrp.lookAt(camera.position);
+        const eyePopVal = d.dizzyT > 0 ? 1.0 : 0.0;
+        if (d.eyeMorphs) {
+          for (const em of d.eyeMorphs) em.mesh.morphTargetInfluences[em.idx] = eyePopVal;
+        }
         d.extrasGrp.visible = d.dizzyT > 0;
-        if (d.dizzyT > 0) d.stars.rotation.y = t * 5.0;
+        if (d.dizzyT > 0) {
+          d.stars.rotation.y = t * 5.0;
+          if (d.eyePopPair) {
+            d.eyePopPair.forEach((ep, ei) => {
+              const popOut = 0.13 + Math.abs(Math.sin(t * 22 + ei * 1.2)) * 0.09;
+              ep.grp.position.set(
+                ep.basePos.x + Math.sin(t * 28 + ei) * 0.012,
+                ep.basePos.y + Math.cos(t * 25 + ei) * 0.012,
+                ep.basePos.z + popOut
+              );
+            });
+          }
+        }
         const showDanger = d.aiState === 'telegraph' || d.aiState === 'fireWindup';
         d.dangerRing.visible = showDanger;
         if (showDanger) {
@@ -3734,6 +3860,8 @@
       if (xiaobai.timer > 0) {
         xiaobai.timer -= dt;
         xiaobai.atkCD -= dt;
+        if (xiaobai.pounceT > 0) xiaobai.pounceT = Math.max(0, xiaobai.pounceT - dt);
+        let isRunning = false;
         let tgt = dragons.find(d => d.id === xiaobai.targetIdx && d.aiState !== 'dead') || dragons.find(d => d.aiState !== 'dead');
         if (tgt) {
           const dx = tgt.pos.x - xiaobai.pos.x, dz = tgt.pos.z - xiaobai.pos.z;
@@ -3741,10 +3869,12 @@
           xiaobai.yaw = Math.atan2(dx, dz);
           const reach = xiaobai.isDabai ? 2.8 : 1.35;
           if (dLen > reach) {
+            isRunning = true;
             xiaobai.pos.x += (dx / dLen) * (xiaobai.isDabai ? 9.8 : 8.6) * dt;
             xiaobai.pos.z += (dz / dLen) * (xiaobai.isDabai ? 9.8 : 8.6) * dt;
           } else if (xiaobai.atkCD <= 0) {
             xiaobai.atkCD = xiaobai.isDabai ? 0.85 : 0.95;
+            xiaobai.pounceT = 0.32;
             const dmg = xiaobai.isDabai ? 85 : 25;
             tgt.hp = Math.max(0, tgt.hp - dmg);
             tgt.hitFlash = xiaobai.isDabai ? 1.0 : 0.16;
@@ -3766,15 +3896,46 @@
             xiaobai.targetIdx = (xiaobai.targetIdx + 1) % dragons.length;
           }
         }
-        const xbBounce = Math.abs(Math.sin(t * 14)) * (xiaobai.isDabai ? 0.36 : 0.16);
+        xiaobai.runPhase += dt * (xiaobai.isDabai ? 12.0 : 15.5) * (isRunning ? 1.0 : 0.35);
+        const p = xiaobai.runPhase;
+        const pounceU = xiaobai.pounceT > 0 ? Math.sin((xiaobai.pounceT / 0.32) * Math.PI) : 0;
+        const xbBounce = (isRunning ? Math.max(0, Math.sin(p - 0.2)) * (xiaobai.isDabai ? 0.34 : 0.15) : 0) + pounceU * (xiaobai.isDabai ? 0.42 : 0.18);
         xiaobai.root.position.set(xiaobai.pos.x, xbBounce, xiaobai.pos.z);
         xiaobai.root.rotation.y = xiaobai.yaw;
-        if (xiaobai.model) {
-          xiaobai.model.rotation.x = Math.sin(t * 14) * 0.12;
-          xiaobai.model.rotation.z = Math.cos(t * 10) * 0.06;
+        if (xiaobai.bones && xiaobai.bones.Body) {
+          const amp = isRunning ? 0.68 : 0.12;
+          const setWolfBone = (name, rx, ry, rz) => {
+            const b = xiaobai.bones[name];
+            const rq = xiaobai.restQ[name];
+            if (!b || !rq) return;
+            _eul.set(rx, ry, rz, 'XYZ');
+            _qTmp.setFromEuler(_eul);
+            b.quaternion.copy(rq).multiply(_qTmp);
+          };
+          let fl = Math.sin(p) * amp;
+          let fr = Math.sin(p + 1.35) * amp;
+          let br = Math.sin(p + Math.PI) * amp;
+          let bl = Math.sin(p + Math.PI + 1.35) * amp;
+          let bodyPitch = Math.sin(p - 0.6) * (isRunning ? 0.14 : 0.03);
+          if (pounceU > 0.01) {
+            fl -= pounceU * 0.72;
+            fr -= pounceU * 0.72;
+            br += pounceU * 0.38;
+            bl += pounceU * 0.38;
+            bodyPitch -= pounceU * 0.26;
+          }
+          setWolfBone('Body', bodyPitch, 0, Math.sin(p * 0.5) * (isRunning ? 0.05 : 0.01));
+          setWolfBone('Head', -bodyPitch * 0.65 + Math.sin(t * 5.0) * 0.04, Math.sin(t * 2.8) * 0.07, 0);
+          setWolfBone('Leg_FL', fl, 0, 0);
+          setWolfBone('Leg_FR', fr, 0, 0);
+          setWolfBone('Leg_BR', br, 0, 0);
+          setWolfBone('Leg_BL', bl, 0, 0);
+          setWolfBone('Tail_1', Math.sin(t * 8) * 0.12, Math.sin(t * 16) * 0.38, 0);
+          setWolfBone('Tail_2', Math.sin(t * 8 - 0.7) * 0.16, Math.sin(t * 16 - 0.7) * 0.48, 0);
+        } else {
+          xiaobai.tail.rotation.y = Math.sin(t * 18) * 0.45;
+          xiaobai.legs.forEach((lg, li) => { lg.rotation.x = Math.sin(t * 16 + (li < 2 ? 0 : Math.PI)) * 0.55; });
         }
-        xiaobai.tail.rotation.y = Math.sin(t * 18) * 0.45;
-        xiaobai.legs.forEach((lg, li) => { lg.rotation.x = Math.sin(t * 16 + (li < 2 ? 0 : Math.PI)) * 0.55; });
         if (xiaobai.timer <= 0) {
           xiaobai.root.visible = false;
           spawnSparks(xiaobai.pos.x, xiaobai.isDabai ? 1.2 : 0.5, xiaobai.pos.z, 0xfde047, 10);
@@ -3935,7 +4096,7 @@
         }
       }
       const isPortraitTv = document.body.classList.contains('portrait-tv');
-      const baseDist = isPortraitTv ? Math.min(camState.dist, 5.9) : (player.autoDemo ? Math.min(camState.dist, 6.6) : camState.dist);
+      const baseDist = isPortraitTv ? Math.min(camState.dist, 8.9) : (player.autoDemo ? Math.min(camState.dist, 9.6) : camState.dist);
       const effYaw = camState.yaw + camState.bulletOrbit;
       const effDist = bulletTimeStage === 1 ? baseDist * 0.78 : baseDist;
       let cx = player.pos.x + effDist * Math.cos(camState.pitch) * Math.sin(effYaw);

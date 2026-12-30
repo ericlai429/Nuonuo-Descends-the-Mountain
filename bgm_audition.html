@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>T_mud 武當輕柔武俠 BGM 五首試聽挑選台（0 流量純音合成）</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 10%, #17233a 0%, #0b111e 65%, #070a12 100%);
+      color: #e6ecf8;
+      font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+      padding: max(16px, env(safe-area-inset-top)) 14px max(24px, env(safe-area-inset-bottom));
+    }
+    .wrap { max-width: 720px; margin: 0 auto; }
+    header {
+      text-align: center;
+      padding: 14px 12px 18px;
+      border-bottom: 1px solid rgba(246, 213, 122, 0.22);
+      margin-bottom: 16px;
+    }
+    h1 { font-size: 20px; color: #f6d57a; margin-bottom: 6px; }
+    .sub { font-size: 12.5px; color: #94a3b8; line-height: 1.5; }
+    .ctrl-bar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+    }
+    .vol-wrap { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #cbd5e1; }
+    input[type="range"] { accent-color: #f6d57a; width: 130px; }
+    canvas#viz {
+      width: 100%; height: 64px;
+      background: rgba(8, 12, 22, 0.85);
+      border: 1px solid rgba(246, 213, 122, 0.22);
+      border-radius: 10px;
+      margin-bottom: 14px;
+      display: block;
+    }
+    .grid { display: flex; flex-direction: column; gap: 10px; }
+    .card {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: rgba(17, 25, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 12px;
+      padding: 12px 14px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .card.playing {
+      border-color: #f6d57a;
+      background: rgba(34, 46, 72, 0.95);
+      box-shadow: 0 0 16px rgba(246, 213, 122, 0.18);
+    }
+    .card.picked { border-color: #34d399; }
+    .info { flex: 1; min-width: 0; }
+    .title { font-size: 15px; font-weight: 700; color: #fde68a; margin-bottom: 4px; }
+    .meta { font-size: 12px; color: #94a3b8; line-height: 1.45; }
+    .actions { display: flex; gap: 8px; flex-shrink: 0; }
+    button {
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(30, 41, 59, 0.95);
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.play-btn.active { background: #c88f28; border-color: #fde68a; color: #0f172a; }
+    button.pick-btn.active { background: #10b981; border-color: #6ee7b7; color: #06281e; }
+    .footer-bar {
+      margin-top: 16px;
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    #pickSummary { font-size: 13px; color: #a7f3d0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>🎵 武當輕柔武俠 BGM 五首試聽台</h1>
+      <div class="sub">0 流量純 Web Audio 實體建模合成（立體聲山谷殘響＋絲弦古箏＋竹韻洞簫＋零刺耳方波）<br>點任一首即可試聽循環，挑出最順耳的曲目回傳給我套用！</div>
+    </header>
+
+    <div class="ctrl-bar">
+      <div class="vol-wrap">
+        <span>🔊 柔和音量</span>
+        <input id="volSlider" type="range" min="0" max="100" value="72" />
+        <span id="volVal">72%</span>
+      </div>
+      <button id="btnStopAll">⏹ 全部停止</button>
+    </div>
+
+    <canvas id="viz" width="680" height="64"></canvas>
+
+    <div class="grid" id="trackList"></div>
+
+    <div class="footer-bar">
+      <div id="pickSummary">尚未勾選偏好曲目（可複選或單選）</div>
+      <button id="btnCopy">📋 複製我的選擇</button>
+    </div>
+  </div>
+
+  <script>
+    const TRACKS = [
+      {
+        id: 1,
+        title: '① 雲海晨鐘・古箏獨奏',
+        desc: '72 BPM｜D 大調五聲音階｜溫潤絲弦滾奏＋偶爾遠處頌缽，空靈山嵐晨曦感',
+        bpm: 72,
+        scale: [146.83, 164.81, 185.00, 220.00, 246.94, 293.66, 329.63, 369.99, 440.00, 493.88, 587.33, 659.25],
+        lead: [5, -1, 7, 8, 10, -1, 8, 7, 6, -1, 7, 5, 3, -1, -1, -1, 5, 7, 8, -1, 11, -1, 10, 8, 7, 6, 5, -1, 5, -1, -1, -1],
+        arp:  [0, 3, 5, 7, 3, 5, 7, 5, 1, 4, 6, 8, 4, 6, 8, 6, 0, 3, 5, 8, 5, 7, 8, 7, 2, 4, 6, 8, 5, 3, 0, -1],
+        voice: 'guzheng',
+        padRoot: 146.83,
+        bowlEvery: 16,
+      },
+      {
+        id: 2,
+        title: '② 武當竹林・洞簫幽韻',
+        desc: '66 BPM｜A 小調五聲音階｜氣息感竹韻洞簫慢板＋極輕古琴泛音，沉靜俠意',
+        bpm: 66,
+        scale: [110.00, 130.81, 146.83, 164.81, 196.00, 220.00, 261.63, 293.66, 329.63, 392.00, 440.00, 523.25],
+        lead: [5, -1, -1, 6, 8, -1, 7, -1, 5, -1, 4, -1, 3, -1, -1, -1, 8, -1, 9, 10, 8, -1, 6, 5, 4, -1, 5, -1, 5, -1, -1, -1],
+        arp:  [0, -1, 3, -1, 5, -1, -1, 3, 2, -1, 4, -1, 5, -1, -1, -1, 1, -1, 4, -1, 6, -1, 4, -1, 0, -1, 3, -1, 5, -1, -1, -1],
+        voice: 'xiao',
+        padRoot: 110.00,
+        bowlEvery: 0,
+      },
+      {
+        id: 3,
+        title: '③ 太極流雲・琵琶細雨',
+        desc: '78 BPM｜G 大調五聲音階｜清透柔和琵琶輪撥＋暖厚低音弦墊，如行雲流水',
+        bpm: 78,
+        scale: [196.00, 220.00, 246.94, 293.66, 329.63, 392.00, 440.00, 493.88, 587.33, 659.25, 783.99, 880.00],
+        lead: [5, 6, 7, -1, 8, 7, 6, 5, 4, 5, 6, -1, 5, -1, -1, -1, 7, 8, 9, -1, 10, 9, 8, 7, 6, 5, 4, 3, 5, -1, -1, -1],
+        arp:  [0, 2, 3, 5, 2, 3, 5, 3, 1, 3, 4, 6, 3, 4, 6, 4, 0, 2, 4, 5, 2, 4, 5, 4, 1, 2, 3, 5, 3, 2, 0, -1],
+        voice: 'pipa',
+        padRoot: 196.00,
+        bowlEvery: 32,
+      },
+      {
+        id: 4,
+        title: '④ 糯糯下山・清風暖陽',
+        desc: '82 BPM｜C 大調五聲音階｜暖心木笛主旋律＋輕脆風鈴卡林巴，可愛治癒冒險風',
+        bpm: 82,
+        scale: [130.81, 146.83, 164.81, 196.00, 220.00, 261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33],
+        lead: [5, 6, 7, 8, 10, -1, 8, 7, 6, 7, 8, 5, 6, -1, -1, -1, 7, 8, 10, 11, 10, -1, 8, 7, 6, 5, 6, 7, 5, -1, -1, -1],
+        arp:  [0, 3, 5, -1, 2, 4, 6, -1, 1, 3, 5, -1, 3, 5, 7, -1, 0, 3, 5, -1, 2, 4, 7, -1, 1, 3, 5, -1, 0, -1, -1, -1],
+        voice: 'warmFlute',
+        padRoot: 130.81,
+        bowlEvery: 0,
+      },
+      {
+        id: 5,
+        title: '⑤ 寒潭映月・古琴冥想',
+        desc: '62 BPM｜E 小調五聲音階｜極致舒緩古琴泛音＋空氣感長弦墊，零壓迫助眠級靜謐',
+        bpm: 62,
+        scale: [164.81, 196.00, 220.00, 246.94, 293.66, 329.63, 392.00, 440.00, 493.88, 587.33, 659.25, 783.99],
+        lead: [5, -1, -1, -1, 7, -1, 6, -1, 5, -1, -1, 3, 4, -1, -1, -1, 8, -1, -1, 7, 6, -1, 5, -1, 4, -1, 3, -1, 5, -1, -1, -1],
+        arp:  [0, -1, -1, 3, -1, 5, -1, -1, 1, -1, -1, 4, -1, 6, -1, -1, 2, -1, -1, 5, -1, 7, -1, -1, 0, -1, -1, 3, -1, 5, -1, -1],
+        voice: 'guqin',
+        padRoot: 164.81,
+        bowlEvery: 16,
+      },
+    ];
+
+    let ctx = null, masterGain = null, reverbNode = null, analyser = null;
+    let activeTrackId = null, timer = null, step = 0, padOscs = [];
+    const picked = new Set();
+
+    function ensureAudio() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        ctx = new AC();
+        masterGain = ctx.createGain();
+        masterGain.gain.value = (document.getElementById('volSlider').value / 100) * 0.55;
+
+        // Stereo algorithmic mountain-valley reverb impulse (2.4s warm tail)
+        const len = Math.floor(ctx.sampleRate * 2.4);
+        const imp = ctx.createBuffer(2, len, ctx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const d = imp.getChannelData(ch);
+          for (let i = 0; i < len; i++) {
+            const env = Math.pow(1 - i / len, 2.8);
+            d[i] = (Math.random() * 2 - 1) * env * 0.35;
+          }
+        }
+        reverbNode = ctx.createConvolver();
+        reverbNode.buffer = imp;
+
+        const wetGain = ctx.createGain();
+        wetGain.gain.value = 0.42;
+        const dryGain = ctx.createGain();
+        dryGain.gain.value = 0.78;
+
+        analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+
+        dryGain.connect(masterGain);
+        reverbNode.connect(wetGain);
+        wetGain.connect(masterGain);
+        masterGain.connect(analyser);
+        analyser.connect(ctx.destination);
+
+        masterGain._dry = dryGain;
+        masterGain._wet = reverbNode;
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+    }
+
+    function routeToMix(node, wetAmt = 0.5) {
+      node.connect(masterGain._dry);
+      const wg = ctx.createGain();
+      wg.gain.value = wetAmt;
+      node.connect(wg);
+      wg.connect(masterGain._wet);
+    }
+
+    function playPluck(freq, dur, vol, brightHz = 1600, bodyType = 'triangle') {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const lp = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+
+      osc.type = bodyType;
+      osc.frequency.setValueAtTime(freq, now);
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(freq * 2.0, now);
+
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(brightHz, now);
+      lp.frequency.exponentialRampToValueAtTime(Math.max(260, freq * 1.4), now + dur * 0.85);
+
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(vol, now + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      const g2 = ctx.createGain();
+      g2.gain.value = 0.22;
+      osc.connect(lp);
+      osc2.connect(g2); g2.connect(lp);
+      lp.connect(g);
+      routeToMix(g, 0.55);
+
+      osc.start(now); osc2.start(now);
+      osc.stop(now + dur + 0.05); osc2.stop(now + dur + 0.05);
+    }
+
+    function playFlute(freq, dur, vol, breathy = true) {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const vib = ctx.createOscillator();
+      const vibG = ctx.createGain();
+      const lp = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq * 0.985, now);
+      osc.frequency.exponentialRampToValueAtTime(freq, now + 0.09);
+
+      vib.type = 'sine';
+      vib.frequency.setValueAtTime(4.6, now);
+      vibG.gain.setValueAtTime(freq * 0.009, now);
+      vib.connect(vibG);
+      vibG.connect(osc.frequency);
+
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(breathy ? 1900 : 2400, now);
+
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(vol, now + 0.14);
+      g.gain.setValueAtTime(vol * 0.85, now + Math.max(0.16, dur * 0.65));
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      osc.connect(lp);
+      lp.connect(g);
+      routeToMix(g, 0.68);
+
+      osc.start(now); vib.start(now);
+      osc.stop(now + dur + 0.08); vib.stop(now + dur + 0.08);
+    }
+
+    function playBowl(freq, vol) {
+      const now = ctx.currentTime;
+      for (const mul of [1, 2.756]) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq * mul, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(vol / mul, now + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 3.2);
+        osc.connect(g);
+        routeToMix(g, 0.85);
+        osc.start(now);
+        osc.stop(now + 3.3);
+      }
+    }
+
+    function startPad(rootFreq) {
+      stopPad();
+      const now = ctx.currentTime;
+      for (const mul of [0.5, 1.0, 1.5]) {
+        const osc = ctx.createOscillator();
+        const lp = ctx.createBiquadFilter();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(rootFreq * mul, now);
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(620, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(mul === 0.5 ? 0.045 : 0.028, now + 1.2);
+        osc.connect(lp); lp.connect(g);
+        routeToMix(g, 0.75);
+        osc.start(now);
+        padOscs.push({ osc, g });
+      }
+    }
+
+    function stopPad() {
+      if (!ctx) { padOscs = []; return; }
+      const now = ctx.currentTime;
+      for (const p of padOscs) {
+        try {
+          p.g.gain.cancelScheduledValues(now);
+          p.g.gain.setValueAtTime(Math.max(0.0001, p.g.gain.value), now);
+          p.g.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+          p.osc.stop(now + 0.28);
+        } catch {}
+      }
+      padOscs = [];
+    }
+
+    function stopAll() {
+      if (timer) { clearInterval(timer); timer = null; }
+      stopPad();
+      activeTrackId = null;
+      renderCards();
+    }
+
+    function playTrack(id) {
+      if (activeTrackId === id) { stopAll(); return; }
+      stopAll();
+      ensureAudio();
+      const tr = TRACKS.find((t) => t.id === id);
+      if (!tr) return;
+      activeTrackId = id;
+      step = 0;
+      startPad(tr.padRoot);
+      const stepMs = Math.round((60 / tr.bpm) * 500); // eighth-note pulse
+
+      const tick = () => {
+        if (activeTrackId !== id) return;
+        const idx = step % tr.lead.length;
+        const lNote = tr.lead[idx];
+        const aNote = tr.arp[idx];
+
+        if (aNote >= 0) {
+          const f = tr.scale[aNote % tr.scale.length];
+          playPluck(f, 1.35, 0.085, 1150, 'sine');
+        }
+        if (lNote >= 0) {
+          const f = tr.scale[lNote % tr.scale.length];
+          if (tr.voice === 'guzheng') playPluck(f, 1.75, 0.145, 1750, 'triangle');
+          else if (tr.voice === 'pipa') playPluck(f, 1.15, 0.135, 1950, 'triangle');
+          else if (tr.voice === 'guqin') playPluck(f * 0.5, 2.4, 0.14, 980, 'sine');
+          else if (tr.voice === 'xiao') playFlute(f, 1.35, 0.11, true);
+          else playFlute(f, 0.95, 0.105, false);
+        }
+        if (tr.bowlEvery > 0 && idx % tr.bowlEvery === 0) {
+          playBowl(tr.padRoot * 2, 0.065);
+        }
+        step++;
+      };
+      tick();
+      timer = setInterval(tick, stepMs);
+      renderCards();
+    }
+
+    function renderCards() {
+      const list = document.getElementById('trackList');
+      list.innerHTML = '';
+      for (const tr of TRACKS) {
+        const isPlay = activeTrackId === tr.id;
+        const isPick = picked.has(tr.id);
+        const card = document.createElement('div');
+        card.className = `card ${isPlay ? 'playing' : ''} ${isPick ? 'picked' : ''}`;
+        card.innerHTML = `
+          <div class="info">
+            <div class="title">${tr.title}</div>
+            <div class="meta">${tr.desc}</div>
+          </div>
+          <div class="actions">
+            <button class="play-btn ${isPlay ? 'active' : ''}">${isPlay ? '⏸ 暫停' : '▶ 試聽'}</button>
+            <button class="pick-btn ${isPick ? 'active' : ''}">${isPick ? '✓ 已選' : '選擇'}</button>
+          </div>
+        `;
+        card.querySelector('.play-btn').onclick = () => playTrack(tr.id);
+        card.querySelector('.pick-btn').onclick = () => {
+          if (picked.has(tr.id)) picked.delete(tr.id);
+          else picked.add(tr.id);
+          updateSummary();
+          renderCards();
+        };
+        list.appendChild(card);
+      }
+    }
+
+    function updateSummary() {
+      const el = document.getElementById('pickSummary');
+      if (picked.size === 0) {
+        el.textContent = '尚未勾選偏好曲目（可複選或單選）';
+      } else {
+        const names = TRACKS.filter((t) => picked.has(t.id)).map((t) => t.title);
+        el.textContent = `已選：${names.join(' ＋ ')}`;
+      }
+    }
+
+    document.getElementById('volSlider').addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      document.getElementById('volVal').textContent = `${v}%`;
+      if (masterGain && ctx) masterGain.gain.setTargetAtTime((v / 100) * 0.55, ctx.currentTime, 0.05);
+    });
+    document.getElementById('btnStopAll').onclick = stopAll;
+    document.getElementById('btnCopy').onclick = async () => {
+      const names = TRACKS.filter((t) => picked.has(t.id)).map((t) => t.title);
+      const txt = names.length ? `我選的武當輕柔 BGM：${names.join(' ＋ ')}` : '請先勾選喜歡的 BGM 曲目';
+      try { await navigator.clipboard.writeText(txt); } catch {}
+      document.getElementById('pickSummary').textContent = txt + '（已複製）';
+    };
+
+    // Gentle 30 FPS waveform visualizer
+    const viz = document.getElementById('viz');
+    const vctx = viz.getContext('2d');
+    let lastViz = 0;
+    function drawViz(ts) {
+      requestAnimationFrame(drawViz);
+      if (ts - lastViz < 33) return;
+      lastViz = ts;
+      vctx.clearRect(0, 0, viz.width, viz.height);
+      vctx.strokeStyle = activeTrackId ? '#f6d57a' : 'rgba(148,163,184,0.35)';
+      vctx.lineWidth = 2;
+      vctx.beginPath();
+      if (analyser && activeTrackId) {
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteTimeDomainData(data);
+        for (let i = 0; i < data.length; i++) {
+          const x = (i / (data.length - 1)) * viz.width;
+          const y = ((data[i] - 128) / 128) * (viz.height * 0.45) + viz.height * 0.5;
+          if (i === 0) vctx.moveTo(x, y); else vctx.lineTo(x, y);
+        }
+      } else {
+        vctx.moveTo(0, viz.height * 0.5);
+        vctx.lineTo(viz.width, viz.height * 0.5);
+      }
+      vctx.stroke();
+    }
+    requestAnimationFrame(drawViz);
+    renderCards();
+  </script>
+</body>
+</html>
