@@ -180,7 +180,7 @@
     </div>
     <div class="group">
       <button id="btnAutoDemo">電影自動演示</button>
-      <button id="btnHair">頭髮: 關</button>
+      <button id="btnHair" class="toggle-on">頭髮: 開</button>
       <button id="btnTheme">晨曦</button>
       <button id="btnLock" class="toggle-on">軟鎖定: 開</button>
       <button id="btnTouch">觸控搖桿</button>
@@ -482,9 +482,11 @@
 
       const bladeBase = new THREE.Object3D(); bladeBase.position.set(0, 0.18, 0);
       const bladeTip = new THREE.Object3D(); bladeTip.position.set(0, 1.62, 0);
-      grp.add(bladeBase, bladeTip);
+      const hiltAnchor = new THREE.Object3D(); hiltAnchor.position.set(0, -0.02, 0);
+      const offhandAnchor = new THREE.Object3D(); offhandAnchor.position.set(0, -0.14, 0);
+      grp.add(bladeBase, bladeTip, hiltAnchor, offhandAnchor);
 
-      return { group: grp, bladeMat, bladeBase, bladeTip };
+      return { group: grp, bladeMat, bladeBase, bladeTip, hiltAnchor, offhandAnchor };
     }
 
     // =========================================================================
@@ -537,6 +539,26 @@
       const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 1, blending: THREE.AdditiveBlending }));
       m.visible = false; scene.add(m); return { mesh: m, vel: new THREE.Vector3(), life: 0 };
     });
+    const fireballPool = Array.from({ length: 12 }, () => {
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 10, 8),
+        new THREE.MeshBasicMaterial({ color: 0xff6b1a, transparent: true, opacity: 0.92 })
+      );
+      const core = new THREE.Mesh(
+        new THREE.SphereGeometry(0.13, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      );
+      m.add(core); m.visible = false; scene.add(m);
+      return { mesh: m, vel: new THREE.Vector3(), life: 0 };
+    });
+
+    function spawnFireball(x, y, z, vx, vy, vz) {
+      const slot = fireballPool.find(f => f.life <= 0) || fireballPool[0];
+      slot.mesh.position.set(x, y, z);
+      slot.vel.set(vx, vy, vz);
+      slot.mesh.visible = true;
+      slot.life = 1.65;
+    }
 
     function spawnGroundCrack(x, z, scale = 1.0) {
       const slot = crackPool.find(c => c.life <= 0) || crackPool[0];
@@ -576,9 +598,14 @@
       group: new THREE.Group(),
       rollPivot: new THREE.Group(), // Centered at waist y=0.62 so somersault NEVER clips underground!
       meshRoot: null,
+      weaponMount: new THREE.Group(),
       bones: {},
-      restQuats: {},
-      boneLerp: {},
+      bindWorldQ: {},
+      bindWorldPos: {},
+      restPos: {},
+      bindDir: {},
+      armatureWorldQ: new THREE.Quaternion(),
+      armLen: { lu: 0.24, lf: 0.24, ru: 0.24, rf: 0.24 },
       hair: null,
       sword: buildSculpted3DGreatsword(),
       bellPivot: new THREE.Group(),
@@ -587,7 +614,7 @@
       hp: 100, maxHp: 100, ultGauge: 100,
       mass: 1.0, pushR: 0.45,
       state: 'idle', stateT: 0, stateDur: 0,
-      walkPhase: 0, moveDur: 0, isSprinting: false,
+      walkPhase: 0, moveDur: 0, isSprinting: false, runBlend: 0, turnLean: 0,
       comboStep: 0, comboWindow: 0, autoComboLeft: 0, counterWindow: 0,
       chargeTime: 0, chargeTier: 0, hitSet: new Set(),
       invulnT: 0, landSquash: 0, bellSwing: 0,
@@ -610,17 +637,59 @@
     player.rollPivot.add(player.bellPivot);
     scene.add(player.group);
 
-    // Helper: rotate bone in parent space around character-aligned axes (rx=pitch, ry=yaw, rz=roll)
+    // Helper: Character-space bone solver + Exact Analytical 2-Bone Arm IK
     const _eul = new THREE.Euler(0, 0, 0, 'YXZ');
-    const _qDelta = new THREE.Quaternion();
-    const _qTarget = new THREE.Quaternion();
+    const _qTmp = new THREE.Quaternion();
+    const _qInv = new THREE.Quaternion();
+    const _vA = new THREE.Vector3(), _vB = new THREE.Vector3(), _vC = new THREE.Vector3(), _vD = new THREE.Vector3();
+
     function poseBone(bones, restQuats, name, rx, ry, rz, blend = 0.36) {
       const b = bones[name], rq = restQuats[name];
       if (!b || !rq) return;
       _eul.set(rx, ry, rz, 'YXZ');
-      _qDelta.setFromEuler(_eul);
-      _qTarget.copy(_qDelta).multiply(rq);
-      b.quaternion.slerp(_qTarget, blend);
+      _qTmp.setFromEuler(_eul).multiply(rq);
+      b.quaternion.slerp(_qTmp, blend);
+    }
+
+    function setBoneWorldQ(bone, parentWorldQ, targetWorldQ, blend = 0.45) {
+      _qInv.copy(parentWorldQ).invert();
+      _qTmp.copy(_qInv).multiply(targetWorldQ);
+      bone.quaternion.slerp(_qTmp, blend);
+    }
+
+    function solveTwoBoneArmIK(upperName, foreName, torsoWorldQ, targetInRoot, poleDirInRoot, upperLen, foreLen, blend = 0.58) {
+      const ub = player.bones[upperName], fb = player.bones[foreName];
+      const nRoot = player.meshRoot;
+      if (!ub || !fb || !nRoot) return;
+      nRoot.updateMatrixWorld(true);
+      const S = ub.getWorldPosition(_vA);
+      nRoot.worldToLocal(S);
+
+      const toT = _vB.subVectors(targetInRoot, S);
+      const rawDist = toT.length();
+      const maxReach = (upperLen + foreLen) * 0.985;
+      const minReach = Math.abs(upperLen - foreLen) + 0.04;
+      const d = Math.max(minReach, Math.min(maxReach, rawDist));
+      const dir = rawDist > 1e-5 ? toT.divideScalar(rawDist) : _vB.set(0, -1, 0);
+
+      const a = (upperLen * upperLen - foreLen * foreLen + d * d) / (2 * d);
+      const h = Math.sqrt(Math.max(0, upperLen * upperLen - a * a));
+
+      // Project pole vector orthogonal to dir
+      const proj = poleDirInRoot.dot(dir);
+      const bend = _vC.copy(poleDirInRoot).addScaledVector(dir, -proj);
+      if (bend.lengthSq() < 1e-5) bend.set(0, 0, -1);
+      else bend.normalize();
+
+      const E = _vD.copy(S).addScaledVector(dir, a).addScaledVector(bend, h);
+      const uDir = _vA.subVectors(E, S).normalize();
+      const fDir = _vC.subVectors(targetInRoot, E).normalize();
+
+      const qU = new THREE.Quaternion().setFromUnitVectors(player.bindDir[upperName], uDir).multiply(player.bindWorldQ[upperName]);
+      const qF = new THREE.Quaternion().setFromUnitVectors(player.bindDir[foreName], fDir).multiply(player.bindWorldQ[foreName]);
+
+      setBoneWorldQ(ub, torsoWorldQ, qU, blend);
+      setBoneWorldQ(fb, qU, qF, blend);
     }
 
     const DRAGON_CONFIGS = [
@@ -683,12 +752,16 @@
       ]);
 
       const nRoot = nGltf.scene;
-      nRoot.position.set(0, -0.62, 0); // Align feet to y=0 while rollPivot stays at waist y=0.62!
-      nRoot.scale.setScalar(0.84);
+      nRoot.position.set(0, 0, 0);
+      nRoot.rotation.set(0, 0, 0);
+      nRoot.scale.set(1, 1, 1);
+      nRoot.updateMatrixWorld(true);
       nRoot.traverse((o) => {
         if (o.isBone) {
           player.bones[o.name] = o;
-          player.restQuats[o.name] = o.quaternion.clone();
+          player.bindWorldQ[o.name] = o.getWorldQuaternion(new THREE.Quaternion());
+          player.bindWorldPos[o.name] = o.getWorldPosition(new THREE.Vector3());
+          player.restPos[o.name] = o.position.clone();
         }
         if (o.isMesh) {
           o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false;
@@ -696,25 +769,39 @@
           for (const m of mats) { if (m) { m.metalness = 0.0; m.roughness = 0.72; } }
         }
       });
+      if (player.bones.pelvis && player.bones.pelvis.parent) {
+        player.armatureWorldQ.copy(player.bones.pelvis.parent.getWorldQuaternion(new THREE.Quaternion()));
+      }
+      if (player.bones.leftUpperArm && player.bones.leftForearm) {
+        const luDir = new THREE.Vector3().subVectors(player.bindWorldPos.leftForearm, player.bindWorldPos.leftUpperArm);
+        player.armLen.lu = Math.max(0.16, luDir.length());
+        player.armLen.lf = player.armLen.lu * 0.96;
+        player.bindDir.leftUpperArm = luDir.clone().normalize();
+        player.bindDir.leftForearm = luDir.clone().normalize();
+      }
+      if (player.bones.rightUpperArm && player.bones.rightForearm) {
+        const ruDir = new THREE.Vector3().subVectors(player.bindWorldPos.rightForearm, player.bindWorldPos.rightUpperArm);
+        player.armLen.ru = Math.max(0.16, ruDir.length());
+        player.armLen.rf = player.armLen.ru * 0.96;
+        player.bindDir.rightUpperArm = ruDir.clone().normalize();
+        player.bindDir.rightForearm = ruDir.clone().normalize();
+      }
+
+      nRoot.position.set(0, -0.62, 0); // Align feet to y=0 while rollPivot stays at waist y=0.62!
+      nRoot.scale.setScalar(0.84);
       player.rollPivot.add(nRoot);
       player.meshRoot = nRoot;
 
-      // Attach True 3D Sculpted Greatsword directly to rightForearm hand socket (perpendicular fist grip!)
-      if (player.bones.rightForearm) {
-        player.sword.group.position.set(0.0, 0.24, 0.04);
-        player.sword.group.rotation.set(Math.PI * 0.44, 0.0, 0.0);
-        player.sword.group.scale.setScalar(1.08);
-        player.bones.rightForearm.add(player.sword.group);
-      } else {
-        player.rollPivot.add(player.sword.group);
-      }
+      // Weapon-Driven Greatsword Mount in nRoot space (zero tilted forearm axes!)
+      player.sword.group.scale.setScalar(1.06);
+      player.weaponMount.add(player.sword.group);
+      nRoot.add(player.weaponMount);
 
-      // Optional hair attached to head bone so it follows head & somersaults cleanly!
+      // Optional hair attached to head bone (default ON for lively presentation!)
       const hRoot = hGltf.scene;
       hRoot.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
-      hRoot.visible = false;
+      hRoot.visible = true;
       if (player.bones.head) {
-        // Convert world hair coordinates relative to head bone (0, 1.15, 0)
         hRoot.position.set(0, -1.15, -0.014);
         player.bones.head.add(hRoot);
       } else {
@@ -739,7 +826,14 @@
         const root = new THREE.Group();
         root.add(clone);
         const ui = createDragonExtrasAndHpBar();
-        root.add(ui.extrasGrp, ui.hpBarGrp);
+        if (dBones.Head) {
+          // Attach hit eyes, tongue, and dizzy stars directly to Head bone so they move 1:1 with head!
+          ui.extrasGrp.position.set(0, -0.85, 0.05);
+          dBones.Head.add(ui.extrasGrp);
+        } else {
+          root.add(ui.extrasGrp);
+        }
+        root.add(ui.hpBarGrp);
         scene.add(root);
 
         const dObj = {
@@ -970,113 +1064,203 @@
     };
 
     // =========================================================================
-    // 8. 11-Bone Nuonuo Pose & 7-Bone Cute Dragon Pose Evaluators
+    // 8. Character-Space 11-Bone Kinematics + Weapon-Driven 2-Bone Arm IK
     // =========================================================================
+    const _poleR = new THREE.Vector3(-0.65, -0.25, -0.75).normalize();
+    const _poleL = new THREE.Vector3(0.65, -0.25, -0.75).normalize();
+    const _wPosTmp = new THREE.Vector3();
+
+    function evalSlashCurve(p) {
+      if (p < 0.24) {
+        const u = p / 0.24;
+        return -0.16 * Math.sin(u * Math.PI * 0.5);
+      } else if (p < 0.52) {
+        const u = (p - 0.24) / 0.28;
+        const ease = u < 0.5 ? 8 * u * u * u * u : 1 - Math.pow(-2 * u + 2, 4) / 2;
+        return -0.16 + 1.24 * ease; // whips to 1.08 overshoot!
+      } else {
+        const u = (p - 0.52) / 0.48;
+        return 1.08 - 0.22 * (1 - Math.pow(1 - u, 2)); // settles to 0.86
+      }
+    }
+
     function applyNuonuo11BonePose(t) {
-      const b = player.bones, rq = player.restQuats;
-      if (!b.pelvis) return;
+      const b = player.bones, bq = player.bindWorldQ, nRoot = player.meshRoot;
+      if (!b.pelvis || !nRoot) return;
 
       const s = player.state;
       const p = player.stateDur > 0 ? Math.min(1, player.stateT / player.stateDur) : 0;
 
-      // Default relaxed martial stance
-      let pelX = 0, pelY = 0, pelZ = 0;
-      let torX = 0.04, torY = 0, torZ = 0;
+      // Spine & Legs character-space deltas (glTF: +X=left, +Y=up, +Z=front)
+      // Legs: rx < 0 swings forward (+Z), rx > 0 bends knee backward (-Z)
+      // Torso/Head: rx > 0 leans forward, rx < 0 leans backward
+      let pelX = 0, pelY = 0, pelZ = 0, hipDrop = 0;
+      let torX = 0.05, torY = 0, torZ = 0;
       let hedX = 0, hedY = 0;
-      let lU = [-0.18, 0, -0.82], lF = [-0.45, 0, 0];
-      let rU = [-0.35, 0, 0.78], rF = [-0.75, 0, -0.25];
-      let lT = [-0.05, 0, 0], lS = [0.10, 0, 0];
-      let rT = [0.05, 0, 0], rS = [0.10, 0, 0];
+      let lT = [-0.04, 0, 0], lS = [0.08, 0, 0];
+      let rT = [0.04, 0, 0], rS = [0.08, 0, 0];
       let rollSpinX = 0, liftY = 0;
 
+      // Weapon pose relative to torso (in nRoot units): pos & euler, plus twoHanded flag
+      let wPos = [-0.24, 0.24, -0.02], wRot = [-0.85, 0.25, -0.55], twoHanded = false;
+      let freeLeftTarget = [0.34, 0.62, 0.08];
+
       if (!player.onGround && s !== 'chargeUlt' && s !== 'comboUlt') {
-        // Crisp tucked jump pose
-        torX = 0.18; lT = [-0.85, 0, 0]; lS = [1.25, 0, 0]; rT = [-0.65, 0, 0]; rS = [1.15, 0, 0];
-        lU = [-0.65, 0, -0.45]; rU = [-0.75, 0, 0.55];
+        torX = 0.22; hipDrop = -0.06;
+        lT = [-0.85, 0, 0]; lS = [1.25, 0, 0]; rT = [-0.65, 0, 0]; rS = [1.15, 0, 0];
+        wPos = [-0.20, 0.34, 0.14]; wRot = [-0.75, 0.15, 0.28];
+        freeLeftTarget = [0.36, 0.88, 0.22];
       } else if (s === 'idle') {
-        const br = Math.sin(t * 3.0) * 0.03;
-        torX = 0.04 + br; hedY = Math.sin(t * 1.1) * 0.10;
-        rU = [-0.38 + br, 0, 0.75]; rF = [-0.80, 0.15, -0.20];
-        lU = [-0.15 - br, 0, -0.85]; lF = [-0.35, 0, 0];
+        // Iconic Monster Hunter over-right-shoulder carry (blade resting high in air, NEVER dragging!)
+        const br = Math.sin(t * 3.0) * 0.035;
+        hipDrop = Math.sin(t * 3.0) * 0.015;
+        torX = 0.05 + br; hedY = Math.sin(t * 1.1) * 0.12;
+        lT = [-0.08, 0, -0.06]; lS = [0.16, 0, 0]; rT = [0.08, 0, 0.06]; rS = [0.14, 0, 0];
+        wPos = [-0.20, 0.34 + br * 0.2, 0.16]; wRot = [-0.82, 0.12, 0.28];
+        twoHanded = true;
       } else if (s === 'move') {
-        const spd = player.isSprinting ? 1.0 : 0.62;
+        const rb = player.runBlend;
+        const spd = 0.55 + rb * 0.45;
         const st = Math.sin(player.walkPhase);
-        const stC = Math.cos(player.walkPhase);
-        const amp = player.isSprinting ? 0.88 : 0.52;
-        const kneeAmp = player.isSprinting ? 1.22 : 0.72;
+        const amp = 0.46 + rb * 0.42;
+        const kneeAmp = 0.58 + rb * 0.62;
 
-        pelZ = st * 0.06 * spd;
-        torX = player.isSprinting ? 0.34 : 0.14;
-        torY = st * 0.20 * spd;
-        liftY = Math.abs(st) * (player.isSprinting ? 0.09 : 0.045);
+        pelZ = st * 0.055 * spd + player.turnLean * 0.35;
+        pelY = -st * 0.11 * spd;
+        torX = 0.10 + rb * 0.26;
+        torY = st * 0.22 * spd;
+        torZ = player.turnLean;
+        hipDrop = -Math.abs(Math.cos(player.walkPhase)) * (0.025 + rb * 0.045) - rb * 0.035;
+        liftY = Math.abs(st) * (0.035 + rb * 0.055);
 
-        // Real alternating leg stride & knee bend!
+        // Smooth raised-cosine gait curve (zero kinked knee snap!)
         lT = [-st * amp, 0, 0];
-        lS = [Math.max(0.08, -stC * kneeAmp), 0, 0];
+        lS = [0.14 + 0.5 * (1.0 + Math.sin(player.walkPhase - 0.85)) * kneeAmp, 0, 0];
         rT = [st * amp, 0, 0];
-        rS = [Math.max(0.08, stC * kneeAmp), 0, 0];
+        rS = [0.14 + 0.5 * (1.0 - Math.sin(player.walkPhase - 0.85)) * kneeAmp, 0, 0];
 
-        // Counter-swinging left arm + right arm holding greatsword behind/beside!
-        lU = [st * 0.65 * spd - 0.15, 0, -0.78];
-        lF = [-0.65 - Math.max(0, st) * 0.35, 0, 0];
-        rU = [-st * 0.35 * spd - 0.25, 0, 0.72];
-        rF = [-0.75, 0.2, -0.25];
+        // Carried solidly over right shoulder while left arm pumps smoothly!
+        wPos = [-0.20, 0.32 + Math.abs(st) * 0.025, 0.15]; wRot = [-0.90 + st * 0.07, 0.10, 0.32];
+        freeLeftTarget = [0.34, 0.72 + st * 0.11, 0.10 - st * 0.28 * spd];
       } else if (s === 'evade') {
-        torX = 0.28; pelY = -0.15;
-        lT = [-0.6, 0, -0.2]; lS = [0.9, 0, 0]; rT = [0.3, 0, 0.2]; rS = [0.6, 0, 0];
-        lU = [0.4, 0, -0.6]; rU = [0.3, 0, 0.6];
+        torX = 0.28; hipDrop = -0.10;
+        lT = [-0.60, 0, -0.18]; lS = [0.95, 0, 0]; rT = [0.35, 0, 0.18]; rS = [0.65, 0, 0];
+        wPos = [-0.24, 0.28, 0.06]; wRot = [-1.05, 0.15, 0.35];
+        freeLeftTarget = [0.36, 0.70, -0.15];
       } else if (s === 'roll') {
-        // True Tucked Somersault Roll centered at waist (y=0.62m) -> ZERO underground clipping!
-        torX = 0.58; hedX = 0.35;
-        lT = [-1.28, 0, 0]; lS = [1.65, 0, 0];
-        rT = [-1.28, 0, 0]; rS = [1.65, 0, 0];
-        lU = [-0.95, 0, -0.45]; lF = [-0.95, 0, 0];
-        rU = [-0.95, 0, 0.45]; rF = [-0.95, 0, 0];
+        // True Tucked Somersault centered at waist (y=0.62m)
+        torX = 0.58; hedX = 0.35; hipDrop = -0.05;
+        lT = [-1.28, 0, 0]; lS = [1.65, 0, 0]; rT = [-1.28, 0, 0]; rS = [1.65, 0, 0];
         rollSpinX = p * Math.PI * 2;
         liftY = Math.sin(p * Math.PI) * 0.28;
+        wPos = [-0.24, 0.28, 0.06]; wRot = [-1.05, 0.15, 0.35];
+        freeLeftTarget = [0.24, 0.68, 0.25];
       } else if (s === 'guard' || s === 'parry') {
-        torX = -0.08; torY = -0.25;
-        lT = [-0.45, 0, -0.12]; lS = [0.65, 0, 0]; rT = [0.25, 0, 0.12]; rS = [0.45, 0, 0];
-        rU = [-1.15, 0.35, 0.45]; rF = [-0.85, 0.2, -1.15];
-        lU = [-1.05, -0.35, -0.45]; lF = [-0.85, 0, 0.85];
+        hipDrop = -0.08; torX = -0.06; torY = -0.22;
+        lT = [-0.45, 0, -0.12]; lS = [0.70, 0, 0]; rT = [0.28, 0, 0.12]; rS = [0.50, 0, 0];
+        // Iconic Monster Hunter broadside shield stance in front of chest!
+        wPos = [-0.14, 0.26, 0.36]; wRot = [0.06, 0.15, 0.52];
+        twoHanded = true;
       } else if (s === 'chargeHold') {
         const vib = Math.sin(t * 36) * 0.03;
-        torX = -0.22 + vib; pelX = 0.10;
-        lT = [-0.62, 0, -0.15]; lS = [0.88, 0, 0]; rT = [0.22, 0, 0.15]; rS = [0.55, 0, 0];
-        rU = [-1.95, 0.15, 0.35]; rF = [-0.45, 0, 0];
-        lU = [-1.75, -0.15, -0.35]; lF = [-0.55, 0, 0];
-      } else if (s === 'light' || s === 'comboA' || s === 'comboC' || s === 'chargeLight' || s === 'counter') {
-        const snap = p < 0.24 ? 0.0 : (p < 0.56 ? 1.0 : Math.max(0, 1.0 - (p - 0.56) * 2.2));
-        torX = -0.25 + snap * 0.62;
-        torY = (s === 'counter' ? -0.4 : 0.3) * (1 - snap * 2);
-        lT = [-0.48 * snap, 0, 0]; lS = [0.55 * snap, 0, 0];
-        rT = [0.35 * snap, 0, 0]; rS = [0.35 * snap, 0, 0];
-        rU = [-1.85 + snap * 2.45, 0.1, 0.35]; rF = [-0.35 - snap * 0.25, 0, 0];
-        lU = [-1.55 + snap * 1.90, -0.1, -0.45]; lF = [-0.45, 0, 0];
+        hipDrop = -0.13; torX = -0.24 + vib; pelX = 0.10;
+        lT = [-0.62, 0, -0.15]; lS = [0.95, 0, 0]; rT = [0.24, 0, 0.15]; rS = [0.60, 0, 0];
+        // Two-handed high charge behind right shoulder
+        wPos = [-0.18, 0.42, -0.02]; wRot = [-1.42, 0.10, 0.24];
+        twoHanded = true;
+      } else if (s === 'light') {
+        // ⑥ 小招・斜切: Fast upper-right to lower-left 45° diagonal slice
+        const k = evalSlashCurve(p);
+        hipDrop = -0.07 * Math.max(0, k);
+        torX = -0.14 + k * 0.42;
+        torY = -0.45 + k * 0.95;
+        lT = [-0.42 * Math.max(0, k), 0, -0.08]; lS = [0.55 * Math.max(0, k), 0, 0];
+        rT = [0.28 * Math.max(0, k), 0, 0.08];  rS = [0.35 * Math.max(0, k), 0, 0];
+        wPos = [0.16 - k * 0.28, 0.36 - k * 0.16, 0.28 + k * 0.10];
+        wRot = [-1.15 + k * 2.15, -0.25 + k * 0.55, 0.72 - k * 1.25];
+        twoHanded = true;
+        ribbonMat.color.setHex(0x7dd3fc);
+      } else if (s === 'comboA') {
+        // ⑧A・上段直砍: Pure centerline overhead vertical chop
+        const k = evalSlashCurve(p);
+        hipDrop = -0.09 * Math.max(0, k);
+        torX = -0.26 + k * 0.62;
+        torY = 0.05;
+        lT = [-0.52 * Math.max(0, k), 0, 0]; lS = [0.64 * Math.max(0, k), 0, 0];
+        rT = [0.34 * Math.max(0, k), 0, 0];  rS = [0.42 * Math.max(0, k), 0, 0];
+        wPos = [0.0, 0.40 - k * 0.20, 0.22 + k * 0.18];
+        wRot = [-1.48 + k * 2.52, 0.0, 0.0];
+        twoHanded = true;
+        ribbonMat.color.setHex(0xfde047);
       } else if (s === 'comboB') {
-        const snap = p < 0.22 ? 0.0 : (p < 0.58 ? 1.0 : Math.max(0, 1.0 - (p - 0.58) * 2.2));
-        torX = 0.22; torY = -1.1 + snap * 2.2;
-        lT = [-0.35, 0, -0.15]; lS = [0.55, 0, 0]; rT = [0.25, 0, 0.15]; rS = [0.45, 0, 0];
-        rU = [-0.95, -0.8 + snap * 1.8, 0.85]; rF = [-0.25, 0, -0.65];
-        lU = [-0.65, 0.4, -0.75]; lF = [-0.55, 0, 0];
+        // ⑧B・橫向大揮擊: Wide 210° horizontal chest-height sweep
+        const k = evalSlashCurve(p);
+        hipDrop = -0.10;
+        torX = 0.22;
+        torY = -1.18 + k * 2.25;
+        lT = [-0.40, 0, -0.16]; lS = [0.62, 0, 0]; rT = [0.30, 0, 0.16]; rS = [0.50, 0, 0];
+        wPos = [0.0, 0.24, 0.36];
+        wRot = [1.32, -1.35 + k * 2.65, 0.12];
+        twoHanded = true;
+        ribbonMat.color.setHex(0xfbbf24);
+      } else if (s === 'comboC') {
+        // ⑧C・跨步重砍擊: Reverse upper-left to lower-right heavy cleave with deep lunge
+        const k = evalSlashCurve(p);
+        hipDrop = -0.15 * Math.max(0, k);
+        torX = -0.32 + k * 0.78;
+        torY = 0.52 - k * 1.05;
+        lT = [0.35 * Math.max(0, k), 0, -0.10]; lS = [0.48 * Math.max(0, k), 0, 0];
+        rT = [-0.62 * Math.max(0, k), 0, 0.10]; rS = [0.78 * Math.max(0, k), 0, 0];
+        wPos = [-0.18 + k * 0.32, 0.40 - k * 0.22, 0.24 + k * 0.18];
+        wRot = [-1.45 + k * 2.55, 0.25 - k * 0.50, -0.68 + k * 1.25];
+        twoHanded = true;
+        ribbonMat.color.setHex(0xfb923c);
+      } else if (s === 'chargeLight') {
+        // ⑦ 聚氣重砍: Dramatic deep rear wind-up -> full-body overhead smash
+        const k = evalSlashCurve(p);
+        hipDrop = p < 0.24 ? -0.16 : -0.18 * Math.max(0, k);
+        torX = -0.38 + k * 0.92;
+        torY = 0.15 - k * 0.20;
+        lT = [-0.65 * Math.max(0, k), 0, -0.12]; lS = [0.85 * Math.max(0, k), 0, 0];
+        rT = [0.38 * Math.max(0, k), 0, 0.12];  rS = [0.50 * Math.max(0, k), 0, 0];
+        wPos = [-0.08 + k * 0.08, 0.44 - k * 0.24, 0.14 + k * 0.26];
+        wRot = [-1.58 + k * 2.75, 0.0, 0.08];
+        twoHanded = true;
+        ribbonMat.color.setHex(0xf87171);
+      } else if (s === 'counter') {
+        // ⑤ 反擊・下段上挑斬: Low-to-high rising uppercut cleave lifting body!
+        const k = evalSlashCurve(p);
+        hipDrop = -0.12 * (1 - Math.max(0, k));
+        liftY = Math.max(0, k) * 0.14;
+        torX = 0.34 - k * 0.68;
+        torY = -0.45 + k * 0.85;
+        lT = [-0.50 * Math.max(0, k), 0, 0]; lS = [0.75 * Math.max(0, k), 0, 0];
+        rT = [0.20, 0, 0]; rS = [0.35, 0, 0];
+        wPos = [0.06, 0.18 + k * 0.26, 0.32];
+        wRot = [1.18 - k * 2.48, -0.18, -0.32];
+        twoHanded = true;
+        ribbonMat.color.setHex(0xfef08a);
       } else if (s === 'chargeUlt' || s === 'comboUlt') {
         if (p < 0.62) {
           const ap = p / 0.62;
           liftY = Math.sin(ap * Math.PI) * 1.15;
-          torX = -0.32;
-          lT = [-0.75, 0, 0]; lS = [1.10, 0, 0]; rT = [-0.55, 0, 0]; rS = [0.95, 0, 0];
-          rU = [-2.35, 0.1, 0.25]; rF = [-0.25, 0, 0];
-          lU = [-2.15, -0.1, -0.25]; lF = [-0.35, 0, 0];
+          torX = -0.30; hipDrop = -0.05;
+          lT = [-0.75, 0, 0]; lS = [1.15, 0, 0]; rT = [-0.55, 0, 0]; rS = [0.95, 0, 0];
+          // Airborne sword raised skyward!
+          wPos = [0.0, 0.48, 0.12]; wRot = [-0.32, 0, 0];
+          twoHanded = true;
         } else {
           const sp = Math.min(1, (p - 0.62) / 0.16);
-          torX = 0.48 * (1 - sp * 0.35);
+          hipDrop = -0.15 * (1 - sp * 0.3);
+          torX = 0.52 * (1 - sp * 0.35);
           lT = [-0.65, 0, 0]; lS = [0.95, 0, 0]; rT = [0.35, 0, 0]; rS = [0.55, 0, 0];
-          rU = [-0.35 + sp * 0.75, 0, 0.25]; rF = [-0.35, 0, 0];
-          lU = [0.35, 0, -0.65]; lF = [-0.45, 0, 0];
+          wPos = [0.0, 0.24, 0.36]; wRot = [1.26, 0, 0];
+          twoHanded = true;
         }
       }
 
       if (player.landSquash > 0) {
+        hipDrop -= player.landSquash * 0.10;
         lT[0] -= player.landSquash * 0.45; lS[0] += player.landSquash * 0.85;
         rT[0] -= player.landSquash * 0.45; rS[0] += player.landSquash * 0.85;
         torX += player.landSquash * 0.22;
@@ -1085,17 +1269,67 @@
       player.rollPivot.position.y = 0.62 + liftY;
       player.rollPivot.rotation.set(rollSpinX, 0, 0);
 
-      poseBone(b, rq, 'pelvis', pelX, pelY, pelZ, 0.40);
-      poseBone(b, rq, 'torso', torX, torY, torZ, 0.42);
-      poseBone(b, rq, 'head', hedX, hedY, 0, 0.35);
-      poseBone(b, rq, 'leftUpperArm', ...lU, 0.45);
-      poseBone(b, rq, 'leftForearm', ...lF, 0.45);
-      poseBone(b, rq, 'rightUpperArm', ...rU, 0.45);
-      poseBone(b, rq, 'rightForearm', ...rF, 0.45);
-      poseBone(b, rq, 'leftThigh', ...lT, 0.45);
-      poseBone(b, rq, 'leftShin', ...lS, 0.45);
-      poseBone(b, rq, 'rightThigh', ...rT, 0.45);
-      poseBone(b, rq, 'rightShin', ...rS, 0.45);
+      // 1. Pose Spine & Legs in Character Space
+      const blend = 0.52;
+      if (player.restPos.pelvis) b.pelvis.position.y = player.restPos.pelvis.y + hipDrop;
+
+      _eul.set(pelX, pelY, pelZ, 'YXZ');
+      const qPelCum = new THREE.Quaternion().setFromEuler(_eul);
+      const qPelWorld = qPelCum.clone().multiply(bq.pelvis);
+      setBoneWorldQ(b.pelvis, player.armatureWorldQ, qPelWorld, blend);
+
+      _eul.set(torX, torY, torZ, 'YXZ');
+      const qTorCum = qPelCum.clone().multiply(new THREE.Quaternion().setFromEuler(_eul));
+      const qTorWorld = qTorCum.clone().multiply(bq.torso);
+      setBoneWorldQ(b.torso, qPelWorld, qTorWorld, blend);
+
+      _eul.set(hedX, hedY, 0, 'YXZ');
+      const qHedWorld = qTorCum.clone().multiply(new THREE.Quaternion().setFromEuler(_eul)).multiply(bq.head);
+      setBoneWorldQ(b.head, qTorWorld, qHedWorld, blend);
+
+      // Legs
+      _eul.set(...lT, 'YXZ');
+      const qLTCum = qPelCum.clone().multiply(new THREE.Quaternion().setFromEuler(_eul));
+      const qLTWorld = qLTCum.clone().multiply(bq.leftThigh);
+      setBoneWorldQ(b.leftThigh, qPelWorld, qLTWorld, blend);
+      _eul.set(...lS, 'YXZ');
+      const qLSWorld = qLTCum.clone().multiply(new THREE.Quaternion().setFromEuler(_eul)).multiply(bq.leftShin);
+      setBoneWorldQ(b.leftShin, qLTWorld, qLSWorld, blend);
+
+      _eul.set(...rT, 'YXZ');
+      const qRTCum = qPelCum.clone().multiply(new THREE.Quaternion().setFromEuler(_eul));
+      const qRTWorld = qRTCum.clone().multiply(bq.rightThigh);
+      setBoneWorldQ(b.rightThigh, qPelWorld, qRTWorld, blend);
+      _eul.set(...rS, 'YXZ');
+      const qRSWorld = qRTCum.clone().multiply(new THREE.Quaternion().setFromEuler(_eul)).multiply(bq.rightShin);
+      setBoneWorldQ(b.rightShin, qRTWorld, qRSWorld, blend);
+
+      // 2. Position Weapon Mount relative to live Torso in nRoot space
+      nRoot.updateMatrixWorld(true);
+      const torsoInRoot = b.torso.getWorldPosition(_wPosTmp);
+      nRoot.worldToLocal(torsoInRoot);
+      const wOff = new THREE.Vector3(...wPos).applyQuaternion(qTorCum);
+      player.weaponMount.position.copy(torsoInRoot).add(wOff);
+      _eul.set(...wRot, 'YXZ');
+      player.weaponMount.quaternion.copy(qTorCum).multiply(new THREE.Quaternion().setFromEuler(_eul));
+
+      // 3. Solve Exact Analytical 2-Bone IK so Hands Physically Grip Hilt!
+      nRoot.updateMatrixWorld(true);
+      const hiltTarget = player.sword.hiltAnchor.getWorldPosition(new THREE.Vector3());
+      nRoot.worldToLocal(hiltTarget);
+      const poleR = _poleR.clone().applyQuaternion(qTorCum);
+      solveTwoBoneArmIK('rightUpperArm', 'rightForearm', qTorWorld, hiltTarget, poleR, player.armLen.ru, player.armLen.rf, 0.72);
+
+      let leftTarget;
+      if (twoHanded) {
+        leftTarget = player.sword.offhandAnchor.getWorldPosition(new THREE.Vector3());
+        nRoot.worldToLocal(leftTarget);
+      } else {
+        leftTarget = new THREE.Vector3(...freeLeftTarget);
+        leftTarget.y += hipDrop;
+      }
+      const poleL = _poleL.clone().applyQuaternion(qTorCum);
+      solveTwoBoneArmIK('leftUpperArm', 'leftForearm', qTorWorld, leftTarget, poleL, player.armLen.lu, player.armLen.lf, 0.72);
 
       player.sword.bladeMat.emissive.setHex(
         player.chargeTier === 3 ? 0xef4444 : (player.chargeTier === 2 ? 0xf59e0b : (player.chargeTier === 1 ? 0x38bdf8 : 0x000000))
@@ -1186,16 +1420,24 @@
         mx /= Math.max(1, mLen); mz /= Math.max(1, mLen);
         player.moveDur += dt;
         player.isSprinting = Boolean(keys['ShiftLeft'] || keys['ShiftRight'] || player.moveDur > 0.65 || mLen > 0.92);
+        const targetBlend = player.isSprinting ? 1.0 : 0.35;
+        player.runBlend += (targetBlend - player.runBlend) * Math.min(1, dt * 7.5);
         const cy = Math.cos(camState.yaw), sy = Math.sin(camState.yaw);
         const wx = mx * cy + mz * sy, wz = -mx * sy + mz * cy;
-        const spd = player.isSprinting ? 7.4 : 4.6;
+        const spd = 4.4 + player.runBlend * 3.2;
         player.pos.x += wx * spd * dt;
         player.pos.z += wz * spd * dt;
-        player.walkPhase += dt * (player.isSprinting ? 15.0 : 10.0);
-        player.yaw = Math.atan2(wx, wz);
+        player.walkPhase += dt * (9.5 + player.runBlend * 5.8);
+        const targetYaw = Math.atan2(wx, wz);
+        let dYaw = targetYaw - player.yaw;
+        while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+        while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+        player.yaw += dYaw * Math.min(1, dt * 14.0);
+        player.turnLean += (Math.max(-0.22, Math.min(0.22, dYaw * 0.45)) - player.turnLean) * Math.min(1, dt * 10.0);
         player.state = 'move';
       } else if (player.state === 'move' && !player.autoDemo) {
         player.state = 'idle'; player.moveDur = 0; player.isSprinting = false;
+        player.runBlend *= 0.85; player.turnLean *= 0.85;
       }
 
       // Asymmetric Jump Gravity (Zero Floatiness!)
@@ -1335,8 +1577,28 @@
         if (d.dizzyT <= 0.1) {
           if (d.aiState === 'chase') {
             d.attackCooldown -= dt; d.yaw = Math.atan2(dir.x, dir.z);
-            if (dist > 1.85) d.pos.addScaledVector(dir, 2.55 * dt);
-            else if (d.attackCooldown <= 0) { d.aiState = 'telegraph'; d.aiT = 0; d.didHitThisStrike = false; }
+            if (dist > 6.6) {
+              d.pos.addScaledVector(dir, 2.55 * dt);
+            } else if (dist >= 3.2 && d.attackCooldown <= 0 && Math.random() < 0.55) {
+              // Mid-range Fire Breath attack!
+              d.aiState = 'fireWindup'; d.aiT = 0; d.didHitThisStrike = false;
+            } else if (dist > 1.85) {
+              d.pos.addScaledVector(dir, 2.55 * dt);
+            } else if (d.attackCooldown <= 0) {
+              d.aiState = 'telegraph'; d.aiT = 0; d.didHitThisStrike = false;
+            }
+          } else if (d.aiState === 'fireWindup') {
+            d.aiT += dt; d.yaw = Math.atan2(dir.x, dir.z);
+            if (d.aiT >= 0.52) {
+              // Shoot 3-way fire breath burst!
+              SFX.slash(true);
+              const baseAng = Math.atan2(dir.x, dir.z);
+              for (const spread of [-0.22, 0, 0.22]) {
+                const ang = baseAng + spread;
+                spawnFireball(d.pos.x + Math.sin(ang) * 0.85, 1.05, d.pos.z + Math.cos(ang) * 0.85, Math.sin(ang) * 7.8, -0.18, Math.cos(ang) * 7.8);
+              }
+              d.aiState = 'chase'; d.attackCooldown = 2.0 + Math.random() * 1.2;
+            }
           } else if (d.aiState === 'telegraph') {
             d.aiT += dt;
             if (d.aiT >= 0.65) { d.aiState = 'lunge'; d.aiT = 0; }
@@ -1393,7 +1655,7 @@
         if (d.dizzyT > 0) d.stars.rotation.y = t * 5.0;
         for (const m of d.mats) {
           if (d.hitFlash > 0) m.emissive.setHex(0xffffff);
-          else if (d.aiState === 'telegraph') m.emissive.setHex(Math.sin(t * 28) > 0 ? 0xcc2222 : 0x440000);
+          else if (d.aiState === 'telegraph' || d.aiState === 'fireWindup') m.emissive.setHex(Math.sin(t * 28) > 0 ? (d.aiState === 'fireWindup' ? 0xff6600 : 0xcc2222) : 0x440000);
           else m.emissive.copy(m.userData.baseEmissive);
         }
       }
@@ -1422,6 +1684,30 @@
         if (s.life > 0) {
           s.life -= rawDt; s.vel.y -= 10 * rawDt; s.mesh.position.addScaledVector(s.vel, rawDt);
           s.mesh.material.opacity = s.life * 2.8; if (s.life <= 0) s.mesh.visible = false;
+        }
+      }
+      for (const fb of fireballPool) {
+        if (fb.life > 0) {
+          fb.life -= dt;
+          fb.mesh.position.addScaledVector(fb.vel, dt);
+          fb.mesh.scale.setScalar(0.9 + Math.sin(t * 24) * 0.15);
+          if (fb.mesh.position.y < 0.25) fb.mesh.position.y = 0.25;
+          const fDist = Math.hypot(fb.mesh.position.x - player.pos.x, fb.mesh.position.z - player.pos.z);
+          if (fDist < 0.85 && Math.abs(fb.mesh.position.y - (player.pos.y + 0.75)) < 0.95) {
+            fb.life = 0; fb.mesh.visible = false;
+            if (player.invulnT <= 0) {
+              const fbDir = new THREE.Vector3(fb.mesh.position.x - player.pos.x, 0, fb.mesh.position.z - player.pos.z).normalize();
+              const plFwd = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
+              if ((player.state === 'guard' || player.state === 'parry') && fbDir.dot(plFwd) > 0.10) {
+                SFX.parry(); spawnSparks(player.pos.x, 0.9, player.pos.z, 0x60a5fa, 8); player.counterWindow = 0.7;
+                showCallout('🔥 格擋火球！可接左鍵反擊！');
+              } else {
+                player.hp = Math.max(10, player.hp - 10); camShake = 0.10; SFX.hit(false);
+                spawnSparks(player.pos.x, 0.85, player.pos.z, 0xff6b1a, 10);
+              }
+            }
+          }
+          if (fb.life <= 0) fb.mesh.visible = false;
         }
       }
 
