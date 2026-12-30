@@ -87,6 +87,17 @@
     button:hover { border-color: #fde68a; color: #fff; }
     button.active { background: #c88f28; border-color: #fde68a; color: #111522; font-weight: 700; }
     button.toggle-on { background: #1e4b3a; border-color: #6ee7b7; color: #d1fae5; font-weight: 700; }
+    button.btn-blood {
+      transition: transform 0.08s ease, box-shadow 0.14s ease, background 0.14s ease;
+    }
+    button.btn-blood:active {
+      transform: scale(0.88) translateY(1.5px);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55);
+    }
+    button.btn-blood.on {
+      background: #991b1b; border-color: #f87171; color: #fee2e2; font-weight: 700;
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.55);
+    }
 
     #moveCallout {
       position: fixed;
@@ -333,6 +344,7 @@
       <button id="btnTheme">晨曦</button>
       <button id="btnLock" class="toggle-on">軟鎖定: 開</button>
       <button id="btnTouch" class="toggle-on">手把HUD</button>
+      <button id="btnBlood" class="btn-blood" title="切換 18禁 濺血特效">🔞 關</button>
       <button id="btnDevMoves">🛠 測試招式</button>
     </div>
   </div>
@@ -399,6 +411,7 @@
       nuonuo: IN_KNIGHT_DEMO ? './assets/models/face_lab/female_nuonuo_rigged.glb?v=mhw_master8' : './models/female_nuonuo_rigged.glb?v=mhw_master8',
       hair:   IN_KNIGHT_DEMO ? './assets/models/hair/hair_f01_nuonuo_fitted.glb' : './models/hair/hair_f01_nuonuo_fitted.glb',
       dragon: IN_KNIGHT_DEMO ? './assets/models/face_lab/q_gold_dragon_rigged.glb' : './models/q_gold_dragon_rigged.glb',
+      xiaobai: IN_KNIGHT_DEMO ? './assets/models/face_lab/xiaobai_wolf.glb?v=1' : './models/xiaobai_wolf.glb?v=1',
     };
 
     const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || ('ontouchstart' in window && window.innerWidth < 1024);
@@ -1280,7 +1293,7 @@
       sh.rotation.x = -Math.PI / 2; sh.position.y = 0.015;
       root.add(body, head, tail, sh);
       scene.add(root);
-      return { root, head, tail, legs, pos: new THREE.Vector3(), yaw: 0, timer: 0, atkCD: 0, targetIdx: 0, isDabai: false };
+      return { root, body, head, tail, legs, model: null, pos: new THREE.Vector3(), yaw: 0, timer: 0, atkCD: 0, targetIdx: 0, isDabai: false };
     })();
 
     function spawnFireball(x, y, z, vx, vy, vz) {
@@ -1383,6 +1396,7 @@
     }
 
     function spawnBloodSplatter(x, y, z, dirX = 0, dirZ = 0, isKill = false) {
+      if (!player.bloodFX) return;
       const count = isKill ? 18 : 7;
       let spawned = 0;
       for (const b of bloodDropPool) {
@@ -1444,7 +1458,7 @@
       fullQiCheckT: 0, demoBuildFullQi: true, demoFullQiRolls: 0,
       chargeTime: 0, chargeTier: 0, hitSet: new Set(),
       invulnT: 0, landSquash: 0, bellSwing: 0,
-      kills: 0, parries: 0, autoDemo: false, demoCooldown: 0.35, softLock: true,
+      kills: 0, parries: 0, autoDemo: false, demoCooldown: 0.35, softLock: true, bloodFX: false,
     };
 
     player.rollPivot.position.set(0, 0.62, 0);
@@ -1593,11 +1607,24 @@
 
     const loader = new GLTFLoader();
     async function loadCombatCast() {
-      const [nGltf, hGltf, dGltf] = await Promise.all([
+      const [nGltf, hGltf, dGltf, xGltf] = await Promise.all([
         loader.loadAsync(ASSETS.nuonuo),
         loader.loadAsync(ASSETS.hair),
         loader.loadAsync(ASSETS.dragon),
+        loader.loadAsync(ASSETS.xiaobai).catch(() => null),
       ]);
+      if (xGltf && xGltf.scene) {
+        const xm = xGltf.scene;
+        xm.traverse((o) => {
+          if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; }
+        });
+        xiaobai.body.visible = false;
+        xiaobai.head.visible = false;
+        xiaobai.tail.visible = false;
+        xiaobai.legs.forEach((l) => { l.visible = false; });
+        xiaobai.root.add(xm);
+        xiaobai.model = xm;
+      }
 
       const nRoot = nGltf.scene;
       nRoot.position.set(0, 0, 0);
@@ -2566,6 +2593,19 @@
       e.target.textContent = `軟鎖定: ${player.softLock ? '開' : '關'}`;
       e.target.classList.toggle('toggle-on', player.softLock);
     };
+    document.getElementById('btnBlood').onclick = (e) => {
+      SFX.unlock();
+      player.bloodFX = !player.bloodFX;
+      const b = e.currentTarget;
+      b.classList.toggle('on', player.bloodFX);
+      b.textContent = player.bloodFX ? '🔞 開' : '🔞 關';
+      SFX.charge(player.bloodFX ? 3 : 1);
+      if (!player.bloodFX) {
+        for (const d of bloodDropPool) { d.life = 0; d.mesh.visible = false; }
+        for (const bd of bloodDecalPool) { bd.life = 0; bd.mesh.visible = false; }
+      }
+      showCallout(player.bloodFX ? '🔞 18禁濺血特效：已開啟' : '🔞 18禁濺血特效：已關閉（全齡模式）');
+    };
 
     // =========================================================================
     // 8. Character-Space 11-Bone Kinematics + Weapon-Driven 2-Bone Arm IK
@@ -2712,9 +2752,11 @@
         const qTorWorld = nRoot.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(b.torso.getWorldQuaternion(new THREE.Quaternion()));
         const qTorCum = qTorWorld.clone().multiply(bq.torso.clone().invert());
 
-        if ((s === 'idle' || s === 'move') && player.onGround && b.rightUpperArm && b.rightForearm) {
-          const stR = s === 'move' ? Math.sin(player.walkPhase) * 0.14 : Math.sin(t * 1.9) * 0.05;
-          const qR1 = new THREE.Quaternion().setFromEuler(_eul.set(0.10 + stR, 0.0, -0.14, 'YXZ'));
+        const isRelaxedRightArm = (s === 'idle' || s === 'move') || (!player.onGround && !['chargeUlt', 'comboUlt', 'spinDrag', 'comboC'].includes(s));
+        if (isRelaxedRightArm && b.rightUpperArm && b.rightForearm) {
+          const stR = !player.onGround ? 0.08 : (s === 'move' ? Math.sin(player.walkPhase) * 0.14 : Math.sin(t * 1.9) * 0.05);
+          const outR = !player.onGround ? -0.22 : -0.14;
+          const qR1 = new THREE.Quaternion().setFromEuler(_eul.set(0.10 + stR, 0.0, outR, 'YXZ'));
           const qRUWorld = qTorCum.clone().multiply(qR1).multiply(bq.rightUpperArm);
           setBoneWorldQ(b.rightUpperArm, qTorWorld, qRUWorld, 1.0);
           const qR2 = new THREE.Quaternion().setFromEuler(_eul.set(-0.14, 0.0, 0.0, 'YXZ'));
@@ -2727,19 +2769,18 @@
           solveTwoBoneArmIK('rightUpperArm', 'rightForearm', qTorWorld, qTorCum, hiltTarget, poleR, player.armLen.ru, player.armLen.rf, 1.0);
         }
 
-        // Lock hilt midpoint (y = -0.05) directly into right-hand palm (虎口)
+        // Lock hilt midpoint (y = -0.05) directly into right-hand palm (虎口) using exact bindDir delta
         if (b.rightForearm && inkTaijiState.swordPhase === 'idle') {
           nRoot.updateMatrixWorld(true);
+          const nRootWQ = nRoot.getWorldQuaternion(new THREE.Quaternion());
+          const nRootInvQ = nRootWQ.clone().invert();
           const rfPos = b.rightForearm.getWorldPosition(new THREE.Vector3());
-          const rfDir = new THREE.Vector3(0, 1, 0).applyQuaternion(b.rightForearm.getWorldQuaternion(new THREE.Quaternion())).normalize();
-          if (b.rightUpperArm) {
-            const ruPos = b.rightUpperArm.getWorldPosition(new THREE.Vector3());
-            if (rfDir.dot(rfPos.clone().sub(ruPos)) < 0) rfDir.negate();
-          }
-          const palmW = rfPos.addScaledVector(rfDir, player.armLen.rf * 0.84 * 0.92);
+          const qRFLive = nRootInvQ.clone().multiply(b.rightForearm.getWorldQuaternion(new THREE.Quaternion()));
+          const qRFCum = qRFLive.clone().multiply(bq.rightForearm.clone().invert());
+          const rfDirW = player.bindDir.rightForearm.clone().applyQuaternion(qRFCum).applyQuaternion(nRootWQ).normalize();
+          const palmW = rfPos.addScaledVector(rfDirW, player.armLen.rf * (nRoot.scale.x || 0.84) * 0.92);
           const hiltNowW = player.sword.hiltAnchor.getWorldPosition(new THREE.Vector3());
           const shiftW = palmW.sub(hiltNowW);
-          const nRootInvQ = nRoot.getWorldQuaternion(new THREE.Quaternion()).invert();
           const shiftLocal = shiftW.applyQuaternion(nRootInvQ).divideScalar(nRoot.scale.x || 1);
           player.weaponMount.position.add(shiftLocal);
           if ((s === 'idle' || s === 'move') && player.onGround) {
@@ -2768,9 +2809,11 @@
           const poleL = _poleL.clone().applyQuaternion(qTorCum);
           solveTwoBoneArmIK('leftUpperArm', 'leftForearm', qTorWorld, qTorCum, leftTarget, poleL, player.armLen.lu, player.armLen.lf, 1.0);
         } else if (b.leftUpperArm && b.leftForearm) {
-          // Relaxed natural character-space swing on free left arm (chaining qDelta1 so elbow never flips!)
+          // Relaxed natural character-space swing on free left arm (with jump balance when airborne!)
           const st = s === 'move' ? Math.sin(player.walkPhase) : Math.sin(t * 1.9) * 0.12;
-          const qDelta1 = new THREE.Quaternion().setFromEuler(_eul.set(0.08 - st * 0.35, 0.0, 0.16, 'YXZ'));
+          const lOut = !player.onGround ? 0.30 : 0.16;
+          const lFwd = !player.onGround ? -0.22 : (0.08 - st * 0.35);
+          const qDelta1 = new THREE.Quaternion().setFromEuler(_eul.set(lFwd, 0.0, lOut, 'YXZ'));
           const qLUWorld = qTorCum.clone().multiply(qDelta1).multiply(bq.leftUpperArm);
           setBoneWorldQ(b.leftUpperArm, qTorWorld, qLUWorld, 1.0);
           const qDelta2 = new THREE.Quaternion().setFromEuler(_eul.set(-0.14, 0.0, 0.0, 'YXZ'));
@@ -3805,13 +3848,17 @@
               spawnSparks(tgt.pos.x, 0.9, tgt.pos.z, 0xfef08a, 8);
               spawnFloatingText(tgt.pos.x, 1.85, tgt.pos.z, `小白! -${dmg}`, '#fde047', 1.1);
             }
-            if (tgt.hp <= 0) { tgt.aiState = 'dead'; tgt.aiT = 0; player.kills++; }
+            if (tgt.hp <= 0) { tgt.aiState = 'dead'; tgt.aiT = 0; player.kills++; spawnBloodSplatter(tgt.pos.x, 0.8, tgt.pos.z, 0, 0, true); }
             xiaobai.targetIdx = (xiaobai.targetIdx + 1) % dragons.length;
           }
         }
         const xbBounce = Math.abs(Math.sin(t * 14)) * (xiaobai.isDabai ? 0.36 : 0.16);
         xiaobai.root.position.set(xiaobai.pos.x, xbBounce, xiaobai.pos.z);
         xiaobai.root.rotation.y = xiaobai.yaw;
+        if (xiaobai.model) {
+          xiaobai.model.rotation.x = Math.sin(t * 14) * 0.12;
+          xiaobai.model.rotation.z = Math.cos(t * 10) * 0.06;
+        }
         xiaobai.tail.rotation.y = Math.sin(t * 18) * 0.45;
         xiaobai.legs.forEach((lg, li) => { lg.rotation.x = Math.sin(t * 16 + (li < 2 ? 0 : Math.PI)) * 0.55; });
         if (xiaobai.timer <= 0) {
