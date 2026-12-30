@@ -220,8 +220,9 @@
     <button data-mv="comboABC">⑧ 組合技ABC</button>
     <button data-mv="chargeUlt">⑨ 聚氣大招(子彈時間)</button>
     <button data-mv="comboUlt">⑩ 連段ABC大招</button>
+    <button data-mv="spinDrag">⑪ 旋風拖劍斬</button>
     <button data-mv="bell">🔔 小銅鈴</button>
-    <div class="pc-hint">PC：WASD 走位｜Shift+WASD 衝刺跑／雙擊 Shift 翻滾｜左鍵(連點ABC / 長按蓄力)｜右鍵(拖曳轉視角 / 點擊格擋招架)｜Space 快落跳｜E 大招｜Q 銅鈴</div>
+    <div class="pc-hint">PC：WASD 走位｜Shift+WASD 衝刺跑／雙擊 Shift 翻滾｜左鍵(連點ABC / 長按蓄力)｜右鍵(拖曳轉視角 / 點擊格擋招架)｜Space 快落跳｜E 大招｜F 旋風拖劍斬｜Q 銅鈴</div>
   </div>
 
   <script type="importmap">
@@ -239,7 +240,7 @@
 
     const IN_KNIGHT_DEMO = location.pathname.includes('/knight3d_demo/');
     const ASSETS = {
-      nuonuo: IN_KNIGHT_DEMO ? './assets/models/face_lab/female_nuonuo_rigged.glb?v=mhw_clip1' : './models/female_nuonuo_rigged.glb?v=mhw_clip1',
+      nuonuo: IN_KNIGHT_DEMO ? './assets/models/face_lab/female_nuonuo_rigged.glb?v=mhw_master2' : './models/female_nuonuo_rigged.glb?v=mhw_master2',
       hair:   IN_KNIGHT_DEMO ? './assets/models/hair/hair_f01_nuonuo_fitted.glb' : './models/hair/hair_f01_nuonuo_fitted.glb',
       dragon: IN_KNIGHT_DEMO ? './assets/models/face_lab/q_gold_dragon_rigged.glb' : './models/q_gold_dragon_rigged.glb',
     };
@@ -839,7 +840,7 @@
       bone.quaternion.slerp(_qTmp, blend);
     }
 
-    function solveTwoBoneArmIK(upperName, foreName, torsoWorldQ, targetInRoot, poleDirInRoot, upperLen, foreLen, blend = 0.58) {
+    function solveTwoBoneArmIK(upperName, foreName, torsoWorldQ, targetInRoot, poleDirInRoot, upperLen, foreLen, blend = 1.0) {
       const ub = player.bones[upperName], fb = player.bones[foreName];
       const nRoot = player.meshRoot;
       if (!ub || !fb || !nRoot) return;
@@ -849,7 +850,7 @@
 
       const toT = _vB.subVectors(targetInRoot, S);
       const rawDist = toT.length();
-      const maxReach = (upperLen + foreLen) * 0.985;
+      const maxReach = (upperLen + foreLen) * 0.95;
       const minReach = Math.abs(upperLen - foreLen) + 0.04;
       const d = Math.max(minReach, Math.min(maxReach, rawDist));
       const dir = rawDist > 1e-5 ? toT.divideScalar(rawDist) : _vB.set(0, -1, 0);
@@ -868,7 +869,8 @@
       const fDir = _vC.subVectors(targetInRoot, E).normalize();
 
       const qU = new THREE.Quaternion().setFromUnitVectors(player.bindDir[upperName], uDir).multiply(player.bindWorldQ[upperName]);
-      const qF = new THREE.Quaternion().setFromUnitVectors(player.bindDir[foreName], fDir).multiply(player.bindWorldQ[foreName]);
+      // Pure zero-twist elbow hinge relative to upper arm (eliminates longitudinal forearm candy-wrapper twist!)
+      const qF = new THREE.Quaternion().setFromUnitVectors(uDir, fDir).multiply(qU);
 
       setBoneWorldQ(ub, torsoWorldQ, qU, blend);
       setBoneWorldQ(fb, qU, qF, blend);
@@ -1013,9 +1015,116 @@
         }
       }
 
+      // Hair flow strand texture + bump + gravity/inertia-swaying hair tails & silk ribbons
+      function createHairFlowTextures() {
+        const W = 512, H = 512;
+        const cCol = document.createElement('canvas'); cCol.width = W; cCol.height = H;
+        const ctxC = cCol.getContext('2d');
+        const cBmp = document.createElement('canvas'); cBmp.width = W; cBmp.height = H;
+        const ctxB = cBmp.getContext('2d');
+
+        ctxC.fillStyle = '#1b1412';
+        ctxC.fillRect(0, 0, W, H);
+        ctxB.fillStyle = '#808080';
+        ctxB.fillRect(0, 0, W, H);
+
+        // Crisp vertical hair strand grooves + warm chestnut/indigo highlights
+        for (let i = 0; i < 260; i++) {
+          const x = (i / 260) * W + Math.sin(i * 1.7) * 1.5;
+          const w = 1.0 + (i % 3) * 0.7;
+          const isHighlight = (i % 7 === 0);
+          ctxC.strokeStyle = isHighlight ? 'rgba(92, 68, 56, 0.58)' : (i % 2 === 0 ? 'rgba(10, 8, 9, 0.72)' : 'rgba(52, 38, 34, 0.55)');
+          ctxC.lineWidth = w;
+          ctxC.beginPath();
+          ctxC.moveTo(x, 0);
+          ctxC.bezierCurveTo(x + Math.sin(i) * 4, H * 0.35, x - Math.cos(i) * 4, H * 0.7, x, H);
+          ctxC.stroke();
+
+          ctxB.strokeStyle = isHighlight ? 'rgba(225, 225, 225, 0.65)' : 'rgba(40, 40, 40, 0.72)';
+          ctxB.lineWidth = w * 1.1;
+          ctxB.beginPath();
+          ctxB.moveTo(x, 0);
+          ctxB.bezierCurveTo(x + Math.sin(i) * 4, H * 0.35, x - Math.cos(i) * 4, H * 0.7, x, H);
+          ctxB.stroke();
+        }
+        // Soft anime hair sheen ring across upper crown
+        const sheen = ctxC.createLinearGradient(0, H * 0.18, 0, H * 0.42);
+        sheen.addColorStop(0, 'rgba(120,95,85,0)');
+        sheen.addColorStop(0.5, 'rgba(135,108,96,0.22)');
+        sheen.addColorStop(1, 'rgba(120,95,85,0)');
+        ctxC.fillStyle = sheen;
+        ctxC.fillRect(0, H * 0.18, W, H * 0.24);
+
+        const map = new THREE.CanvasTexture(cCol);
+        map.wrapS = THREE.RepeatWrapping; map.wrapT = THREE.RepeatWrapping;
+        map.repeat.set(3, 1); map.colorSpace = THREE.SRGBColorSpace;
+        const bumpMap = new THREE.CanvasTexture(cBmp);
+        bumpMap.wrapS = THREE.RepeatWrapping; bumpMap.wrapT = THREE.RepeatWrapping;
+        bumpMap.repeat.set(3, 1);
+        return { map, bumpMap };
+      }
+
+      const hairFlowTex = createHairFlowTextures();
+      const hairStrandMat = new THREE.MeshStandardMaterial({
+        map: hairFlowTex.map,
+        bumpMap: hairFlowTex.bumpMap,
+        bumpScale: 0.022,
+        color: 0x3b2c27,
+        roughness: 0.56,
+        metalness: 0.0,
+      });
+      const hairRibbonMat = new THREE.MeshStandardMaterial({
+        color: 0xbfe7f5,
+        emissive: 0x16384a,
+        emissiveIntensity: 0.25,
+        roughness: 0.42,
+        metalness: 0.0,
+        side: THREE.DoubleSide,
+      });
+
+      const hairStrands = [];
+      function addHairChain(parent, anchorPos, seg1Len, seg2Len, radiusTop, isRibbon, phase) {
+        const p1 = new THREE.Group();
+        p1.position.copy(anchorPos);
+        parent.add(p1);
+        const geo1 = isRibbon
+          ? new THREE.BoxGeometry(radiusTop * 1.8, seg1Len, radiusTop * 0.35)
+          : new THREE.ConeGeometry(radiusTop, seg1Len, 7);
+        if (!isRibbon) geo1.rotateX(Math.PI); // tip pointing down
+        geo1.translate(0, -seg1Len * 0.5, 0);
+        const m1 = new THREE.Mesh(geo1, isRibbon ? hairRibbonMat : hairStrandMat);
+        p1.add(m1);
+
+        const p2 = new THREE.Group();
+        p2.position.set(0, -seg1Len * 0.92, 0);
+        p1.add(p2);
+        const geo2 = isRibbon
+          ? new THREE.BoxGeometry(radiusTop * 1.4, seg2Len, radiusTop * 0.28)
+          : new THREE.ConeGeometry(radiusTop * 0.72, seg2Len, 7);
+        if (!isRibbon) geo2.rotateX(Math.PI);
+        geo2.translate(0, -seg2Len * 0.5, 0);
+        const m2 = new THREE.Mesh(geo2, isRibbon ? hairRibbonMat : hairStrandMat);
+        p2.add(m2);
+
+        hairStrands.push({
+          p1, p2,
+          rx1: 0, rz1: 0, vx1: 0, vz1: 0,
+          rx2: 0, rz2: 0, vx2: 0, vz2: 0,
+          stiff: isRibbon ? 28.0 : 42.0,
+          damp: isRibbon ? 0.84 : 0.80,
+          phase,
+          restTiltX: isRibbon ? 0.16 : 0.08,
+        });
+      }
+
       // Optional hair attached to head bone (default ON for lively presentation!)
       const hRoot = hGltf.scene;
-      hRoot.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+      hRoot.traverse(o => {
+        if (o.isMesh) {
+          o.castShadow = false; o.receiveShadow = false;
+          o.material = hairStrandMat.clone();
+        }
+      });
       hRoot.visible = true;
       if (player.bones.head) {
         hRoot.position.set(0, -1.15, -0.014);
@@ -1024,6 +1133,56 @@
         nRoot.add(hRoot);
       }
       player.hair = hRoot;
+
+      // Side-cheek locks, back hair tails, & pale-ice-blue silk double-bun ribbons (gravity + inertia sway!)
+      addHairChain(hRoot, new THREE.Vector3(-0.185, 1.38, 0.065), 0.16, 0.15, 0.024, false, 0.2);
+      addHairChain(hRoot, new THREE.Vector3(0.185,  1.38, 0.065), 0.16, 0.15, 0.024, false, 1.5);
+      addHairChain(hRoot, new THREE.Vector3(-0.10,  1.28, -0.175), 0.18, 0.18, 0.032, false, 0.8);
+      addHairChain(hRoot, new THREE.Vector3(0.0,    1.27, -0.190), 0.20, 0.19, 0.036, false, 2.1);
+      addHairChain(hRoot, new THREE.Vector3(0.10,   1.28, -0.175), 0.18, 0.18, 0.032, false, 3.0);
+      // 4 Double-Bun Silk Ribbons (matching Nuonuo reference)
+      addHairChain(hRoot, new THREE.Vector3(-0.23,  1.60, -0.04), 0.19, 0.18, 0.016, true, 0.4);
+      addHairChain(hRoot, new THREE.Vector3(-0.20,  1.59, -0.07), 0.16, 0.15, 0.014, true, 1.9);
+      addHairChain(hRoot, new THREE.Vector3(0.23,   1.60, -0.04), 0.19, 0.18, 0.016, true, 2.6);
+      addHairChain(hRoot, new THREE.Vector3(0.20,   1.59, -0.07), 0.16, 0.15, 0.014, true, 4.1);
+
+      const _hPosNow = new THREE.Vector3(), _hPosPrev = new THREE.Vector3(), _hVel = new THREE.Vector3();
+      const _hForce = new THREE.Vector3(), _hInvQ = new THREE.Quaternion();
+      let _hHasPrev = false;
+      player.updateHairPhysics = function(t, dt) {
+        if (!hairStrands.length || dt <= 1e-4) return;
+        hRoot.getWorldPosition(_hPosNow);
+        if (!_hHasPrev) { _hPosPrev.copy(_hPosNow); _hHasPrev = true; }
+        _hVel.subVectors(_hPosNow, _hPosPrev).divideScalar(Math.max(0.008, dt));
+        _hPosPrev.copy(_hPosNow);
+        if (_hVel.lengthSq() > 144) _hVel.setLength(12);
+
+        // World gravity + head inertia drag -> head local space
+        _hForce.set(0, -9.8, 0).addScaledVector(_hVel, -1.75);
+        hRoot.getWorldQuaternion(_hInvQ).invert();
+        _hForce.applyQuaternion(_hInvQ);
+
+        const stepDt = Math.min(0.033, dt);
+        for (const hs of hairStrands) {
+          const flutter = Math.sin(t * 4.6 + hs.phase) * 0.06;
+          const tgtRx1 = Math.max(-0.95, Math.min(0.95, hs.restTiltX + Math.atan2(_hForce.z, Math.max(2.5, -_hForce.y)) * 0.72 + flutter));
+          const tgtRz1 = Math.max(-0.95, Math.min(0.95, Math.atan2(-_hForce.x, Math.max(2.5, -_hForce.y)) * 0.72 + flutter * 0.6));
+
+          hs.vx1 = (hs.vx1 + (tgtRx1 - hs.rx1) * hs.stiff * stepDt) * hs.damp;
+          hs.vz1 = (hs.vz1 + (tgtRz1 - hs.rz1) * hs.stiff * stepDt) * hs.damp;
+          hs.rx1 += hs.vx1 * stepDt * 6.0;
+          hs.rz1 += hs.vz1 * stepDt * 6.0;
+          hs.p1.rotation.set(hs.rx1, 0, hs.rz1);
+
+          const tgtRx2 = Math.max(-0.85, Math.min(0.85, (tgtRx1 - hs.rx1) * 0.9 + hs.rx1 * 0.35 + Math.sin(t * 5.8 + hs.phase + 0.8) * 0.07));
+          const tgtRz2 = Math.max(-0.85, Math.min(0.85, (tgtRz1 - hs.rz1) * 0.9 + hs.rz1 * 0.35));
+          hs.vx2 = (hs.vx2 + (tgtRx2 - hs.rx2) * hs.stiff * stepDt) * hs.damp;
+          hs.vz2 = (hs.vz2 + (tgtRz2 - hs.rz2) * hs.stiff * stepDt) * hs.damp;
+          hs.rx2 += hs.vx2 * stepDt * 6.0;
+          hs.rz2 += hs.vz2 * stepDt * 6.0;
+          hs.p2.rotation.set(hs.rx2, 0, hs.rz2);
+        }
+      };
 
       // Load & clone 3 independent 7-bone Cute Dragons spread 120° apart on r=6.8m!
       DRAGON_CONFIGS.forEach((cfg, idx) => {
@@ -1078,18 +1237,19 @@
     }
 
     const MOVE_META = {
-      evade:       { label: '① 鐵山靠・肩撞 (Tackle)', dur: 0.34, active: [0, 0], dmg: 0, kb: 0, lunge: 6.5 },
+      evade:       { label: '① 鐵山靠・肩撞 (Tackle)', dur: 0.36, active: [0, 0], dmg: 0, kb: 0, lunge: 6.5 },
       roll:        { label: '② 翻滾 (空中前滾翻)', dur: 0.48, active: [0, 0], dmg: 0, kb: 0, lunge: 0 },
       guard:       { label: '④ 巨劍格擋 (Guard)', dur: 0.44, active: [0, 0], dmg: 0, kb: 0, lunge: 0 },
       parry:       { label: '③ 精準招架！', dur: 0.36, active: [0, 0], dmg: 0, kb: 0, lunge: 0 },
-      counter:     { label: '⑤ 上撈斬・反擊 (Rising Slash)', dur: 0.48, active: [0.11, 0.30], dmg: 48, kb: 9.5, hitstop: 0.09, lunge: 4.5 },
-      light:       { label: '⑥ 橫拍・斜切 (Side Blow)', dur: 0.40, active: [0.10, 0.25], dmg: 22, kb: 4.5, hitstop: 0.055, lunge: 2.2 },
-      comboA:      { label: '⑧A 縱斬 (Overhead Slash)', dur: 0.44, active: [0.12, 0.28], dmg: 28, kb: 5.0, hitstop: 0.06, lunge: 3.0 },
-      comboB:      { label: '⑧B 橫掃斬 (Wide Slash)', dur: 0.46, active: [0.12, 0.29], dmg: 32, kb: 6.0, hitstop: 0.07, lunge: 3.6 },
-      comboC:      { label: '⑧C 強蓄力斬 (Strong Charged)', dur: 0.56, active: [0.16, 0.36], dmg: 52, kb: 9.5, hitstop: 0.095, lunge: 5.2 },
-      chargeLight: { label: '⑦ 聚氣強蓄力斬 (Strong Charged)', dur: 0.58, active: [0.16, 0.36], dmg: 60, kb: 10.5, hitstop: 0.10, lunge: 6.0 },
-      chargeUlt:   { label: '⑨ 真蓄力斬 (True Charged Slash)', dur: 1.60, active: [0.95, 1.22], dmg: 105, kb: 14.5, hitstop: 0.12, lunge: 5.0 },
-      comboUlt:    { label: '⑩ 連段・真蓄力斬 (TCS Finisher)', dur: 1.50, active: [0.85, 1.15], dmg: 120, kb: 15.5, hitstop: 0.13, lunge: 5.4 },
+      counter:     { label: '⑤ 上撈斬・反擊 (Rising Slash)', dur: 0.65, active: [0.16, 0.38], dmg: 48, kb: 9.5, hitstop: 0.09, lunge: 4.2 },
+      light:       { label: '⑥ 橫拍・斜切 (Side Blow)', dur: 0.46, active: [0.12, 0.28], dmg: 22, kb: 4.5, hitstop: 0.055, lunge: 2.2 },
+      comboA:      { label: '⑧A 縱斬 (Overhead Slash)', dur: 0.72, active: [0.24, 0.44], dmg: 32, kb: 5.5, hitstop: 0.07, lunge: 2.8 },
+      comboB:      { label: '⑧B 橫掃斬 (Wide Slash)', dur: 0.68, active: [0.20, 0.42], dmg: 36, kb: 6.5, hitstop: 0.08, lunge: 3.4 },
+      comboC:      { label: '⑧C 強蓄力斬 (Strong Charged)', dur: 0.84, active: [0.26, 0.52], dmg: 58, kb: 10.0, hitstop: 0.10, lunge: 4.8 },
+      chargeLight: { label: '⑦ 聚氣強蓄力斬 (Strong Charged)', dur: 0.84, active: [0.26, 0.52], dmg: 65, kb: 11.0, hitstop: 0.105, lunge: 5.4 },
+      chargeUlt:   { label: '⑨ 真蓄力斬 (前空翻離心重劈)', dur: 1.80, active: [1.05, 1.38], dmg: 112, kb: 15.0, hitstop: 0.13, lunge: 4.8 },
+      comboUlt:    { label: '⑩ 連段・真蓄力斬 (TCS Finisher)', dur: 1.75, active: [1.00, 1.34], dmg: 128, kb: 16.0, hitstop: 0.14, lunge: 5.2 },
+      spinDrag:    { label: '⑪ 旋風拖劍斬 (2圈甩飛・浮空下落斬)', dur: 2.00, active: [0.22, 1.48], dmg: 92, kb: 12.5, hitstop: 0.11, lunge: 0 },
     };
 
     function faceNearestDragon() {
@@ -1114,6 +1274,9 @@
 
       if (name === 'evade' || name === 'roll') {
         player.invulnT = name === 'roll' ? 0.40 : 0.24; SFX.slash(false);
+      } else if (name === 'spinDrag') {
+        player._spinDragLaunched = false; player._spinDragSlammed = false; player._spinDragTipGrounded = false;
+        SFX.slash(true);
       } else if (name === 'chargeUlt' || name === 'comboUlt') {
         player.ultGauge = Math.max(0, player.ultGauge - 50);
         bulletTimeStage = 1; timeScale = 0.16;
@@ -1183,6 +1346,7 @@
         else if (!keys['KeyW'] && !keys['KeyA'] && !keys['KeyS'] && !keys['KeyD']) startMove('evade');
         lastShiftTap = now;
       } else if (k === 'KeyE') { startMove(player.comboStep >= 2 ? 'comboUlt' : 'chargeUlt'); }
+      else if (k === 'KeyF') { startMove('spinDrag'); }
       else if (k === 'KeyQ') { triggerBell(); }
     });
     window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -1325,6 +1489,7 @@
       counter: 'GS_RisingSlash',
       chargeUlt: 'GS_TrueChargedSlash',
       comboUlt: 'GS_TrueChargedSlash',
+      spinDrag: 'GS_SpinDragSlash',
     };
 
     function playNuonuoClip(stateName, forceRestart = false) {
@@ -1333,7 +1498,7 @@
       const next = player.clips[clipName];
       if (!next) return;
       if (clipName === 'GS_Run') {
-        next.timeScale = 0.72 + player.runBlend * 0.68;
+        next.timeScale = 0.85 + player.runBlend * 0.65;
       } else if (clipName !== 'GS_Idle' && clipName !== 'GS_Guard' && clipName !== 'GS_ChargeHold' && player.stateDur > 0) {
         next.timeScale = next.getClip().duration / Math.max(0.15, player.stateDur);
       } else {
@@ -1365,8 +1530,9 @@
       else if (s === 'comboB') ribbonMat.color.setHex(0xfbbf24);
       else if (s === 'comboC' || s === 'chargeLight') ribbonMat.color.setHex(s === 'chargeLight' ? 0xf87171 : 0xfb923c);
       else if (s === 'counter') ribbonMat.color.setHex(0xfef08a);
+      else if (s === 'spinDrag') ribbonMat.color.setHex(p < 0.65 ? 0x38bdf8 : 0xfde047);
 
-      // Hybrid Path A: Blender-Keyframed AnimationClip + WeaponSocket + 2-Bone Arm IK!
+      // Hybrid Path A: Blender-Keyframed AnimationClip + WeaponSocket + Zero-Twist 2-Bone Arm IK!
       if (player.mixer && Object.keys(player.clips).length > 0) {
         const restarted = (s !== player._lastClipState) || (player.stateT < player._lastStateT && s !== 'idle' && s !== 'move');
         playNuonuoClip(s, restarted);
@@ -1379,15 +1545,15 @@
           rollSpinX = p * Math.PI * 2;
           liftY = Math.sin(p * Math.PI) * 0.28;
         } else if (s === 'chargeUlt' || s === 'comboUlt') {
-          if (p >= 0.24 && p < 0.62) {
-            const u = (p - 0.24) / 0.38;
-            liftY = Math.sin(u * Math.PI * 0.85) * 1.25;
-          } else if (p >= 0.62) {
-            const sp = Math.min(1, (p - 0.62) / 0.18);
-            liftY = Math.max(0, 1.10 * (1 - sp * 1.35));
+          if (p >= 0.22 && p < 0.62) {
+            const u = (p - 0.22) / 0.40;
+            liftY = 4 * u * (1 - u) * 1.38;
           }
-        } else if (s === 'move') {
-          liftY = Math.abs(Math.sin(player.walkPhase)) * (0.03 + player.runBlend * 0.05);
+        } else if (s === 'spinDrag') {
+          if (p >= 0.40 && p < 0.72) {
+            const u = (p - 0.40) / 0.32;
+            liftY = 4 * u * (1 - u) * 0.72;
+          }
         }
         player.rollPivot.position.y = 0.62 + liftY;
         player.rollPivot.rotation.set(rollSpinX, 0, 0);
@@ -1399,20 +1565,14 @@
           nRoot.worldToLocal(targetWPos);
           const nRootInvQ = nRoot.getWorldQuaternion(new THREE.Quaternion()).invert();
           const targetWQuat = nRootInvQ.multiply(wsBone.getWorldQuaternion(new THREE.Quaternion()));
-          const wAlpha = (s === 'idle' || s === 'move') ? 0.32 : 0.72;
+          const wAlpha = (s === 'idle' || s === 'move') ? (1 - Math.exp(-16 * dt)) : 1.0;
           player.wPosCurr.lerp(targetWPos, wAlpha);
           player.wQuatCurr.slerp(targetWQuat, wAlpha);
           player.weaponMount.position.copy(player.wPosCurr);
           player.weaponMount.quaternion.copy(player.wQuatCurr);
         }
 
-        if (player.hair) {
-          const targetHairY = -liftY * 0.08;
-          player.hairSpringVel += (targetHairY - player.hairSpringY) * 0.35;
-          player.hairSpringVel *= 0.72;
-          player.hairSpringY += player.hairSpringVel;
-          player.hair.position.y = -1.15 + Math.max(-0.04, Math.min(0.04, player.hairSpringY));
-        }
+        if (player.updateHairPhysics) player.updateHairPhysics(t, dt);
 
         nRoot.updateMatrixWorld(true);
         const qTorWorld = nRoot.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(b.torso.getWorldQuaternion(new THREE.Quaternion()));
@@ -1421,19 +1581,24 @@
         const hiltTarget = player.sword.hiltAnchor.getWorldPosition(new THREE.Vector3());
         nRoot.worldToLocal(hiltTarget);
         const poleR = _poleR.clone().applyQuaternion(qTorCum);
-        solveTwoBoneArmIK('rightUpperArm', 'rightForearm', qTorWorld, hiltTarget, poleR, player.armLen.ru, player.armLen.rf, 0.76);
+        solveTwoBoneArmIK('rightUpperArm', 'rightForearm', qTorWorld, hiltTarget, poleR, player.armLen.ru, player.armLen.rf, 1.0);
 
-        const twoHanded = !(s === 'idle' || s === 'move' || s === 'evade' || s === 'roll' || !player.onGround);
+        const twoHanded = !(s === 'idle' || s === 'move' || s === 'evade' || s === 'roll' || !player.onGround) || (s === 'spinDrag');
         let leftTarget;
         if (twoHanded) {
           leftTarget = player.sword.offhandAnchor.getWorldPosition(new THREE.Vector3());
           nRoot.worldToLocal(leftTarget);
         } else {
+          const torsoInRoot = b.torso.getWorldPosition(new THREE.Vector3());
+          nRoot.worldToLocal(torsoInRoot);
           const st = s === 'move' ? Math.sin(player.walkPhase) : 0;
-          leftTarget = new THREE.Vector3(0.34, 0.68 + st * 0.10, 0.12 - st * 0.24);
+          const off = s === 'evade'
+            ? new THREE.Vector3(0.16, 0.08, 0.28)
+            : new THREE.Vector3(0.26, -0.06 + st * 0.08, 0.10 - st * 0.20);
+          leftTarget = torsoInRoot.add(off.applyQuaternion(qTorCum));
         }
         const poleL = _poleL.clone().applyQuaternion(qTorCum);
-        solveTwoBoneArmIK('leftUpperArm', 'leftForearm', qTorWorld, leftTarget, poleL, player.armLen.lu, player.armLen.lf, 0.76);
+        solveTwoBoneArmIK('leftUpperArm', 'leftForearm', qTorWorld, leftTarget, poleL, player.armLen.lu, player.armLen.lf, 1.0);
 
         player.sword.bladeMat.emissive.setHex(
           player.chargeTier === 3 ? 0xef4444 : (player.chargeTier === 2 ? 0xf59e0b : (player.chargeTier === 1 ? 0x38bdf8 : 0x000000))
@@ -1774,10 +1939,10 @@
           spawnSparks(tmpTip.x, 0.08, tmpTip.z, 0xfde047, 2);
         }
           } else {
-            const seq = ['comboA', 'comboB', 'comboC', 'chargeUlt', 'roll', 'chargeLight', 'evade', 'comboUlt'];
+            const seq = ['comboA', 'comboB', 'comboC', 'chargeUlt', 'roll', 'chargeLight', 'evade', 'comboUlt', 'spinDrag'];
             const pick = seq[Math.floor(Math.random() * seq.length)];
             startMove(pick);
-            player.demoCooldown = pick.includes('Ult') ? 1.85 : 0.55;
+            player.demoCooldown = (pick.includes('Ult') || pick === 'spinDrag') ? 2.05 : 0.75;
           }
         }
       }
@@ -1834,27 +1999,62 @@
       if (player.comboWindow > 0) { player.comboWindow -= rawDt; if (player.comboWindow <= 0) player.comboStep = 0; }
       if (player.counterWindow > 0) player.counterWindow -= rawDt;
 
+      const playerDt = (bulletTimeStage === 1) ? rawDt * 0.55 : rawDt;
       if (player.state === 'chargeHold') {
         player.chargeTime += rawDt;
         const tier = player.chargeTime > 1.0 ? 3 : (player.chargeTime > 0.65 ? 2 : (player.chargeTime > 0.32 ? 1 : 0));
         if (tier > player.chargeTier) { player.chargeTier = tier; SFX.charge(tier); }
       } else if (player.state !== 'idle' && player.state !== 'move') {
-        player.stateT += rawDt;
+        player.stateT += playerDt;
         const p = player.stateDur > 0 ? player.stateT / player.stateDur : 1;
 
         if (player.state === 'evade' || player.state === 'roll') {
           const spd = player.state === 'roll' ? 8.6 : 9.4;
-          player.pos.x += Math.sin(player.yaw) * spd * rawDt;
-          player.pos.z += Math.cos(player.yaw) * spd * rawDt;
+          player.pos.x += Math.sin(player.yaw) * spd * playerDt;
+          player.pos.z += Math.cos(player.yaw) * spd * playerDt;
         }
         const mvMeta = MOVE_META[player.state];
         if (mvMeta && mvMeta.lunge > 0 && p >= 0.22 && p <= 0.56) {
-          player.pos.x += Math.sin(player.yaw) * mvMeta.lunge * rawDt;
-          player.pos.z += Math.cos(player.yaw) * mvMeta.lunge * rawDt;
+          player.pos.x += Math.sin(player.yaw) * mvMeta.lunge * playerDt;
+          player.pos.z += Math.cos(player.yaw) * mvMeta.lunge * playerDt;
+        }
+        if (player.state === 'spinDrag') {
+          if (p >= 0.20 && p < 0.40 && Math.random() < 0.45) {
+            spawnSparks(player.pos.x + (Math.random() - 0.5) * 1.6, 0.35 + Math.random() * 0.5, player.pos.z + (Math.random() - 0.5) * 1.6, 0x38bdf8, 1);
+          }
+          if (p >= 0.40 && !player._spinDragLaunched) {
+            player._spinDragLaunched = true;
+            faceNearestDragon();
+            SFX.slash(true);
+            spawnShockwaveRing(player.pos.x, player.pos.z, 0x38bdf8, 3.2);
+            spawnSparks(player.pos.x, 0.6, player.pos.z, 0x7dd3fc, 12);
+          }
+          if (p >= 0.40 && p < 0.72) {
+            const u = (p - 0.40) / 0.32;
+            const dragSpeed = 7.6 * (1.0 - 0.48 * u);
+            player.pos.x += Math.sin(player.yaw) * dragSpeed * playerDt;
+            player.pos.z += Math.cos(player.yaw) * dragSpeed * playerDt;
+            if (Math.random() < 0.45) spawnDust(player.pos.x, player.pos.z, 1);
+          }
+          if (p >= 0.72 && !player._spinDragSlammed) {
+            player._spinDragSlammed = true;
+            SFX.crack(); camShake = 0.22;
+            const gx = player.pos.x + Math.sin(player.yaw) * 1.35, gz = player.pos.z + Math.cos(player.yaw) * 1.35;
+            spawnGroundCrack(gx, gz, 1.2);
+            spawnShockwaveRing(gx, gz, 0x38bdf8, 5.0);
+            spawnSparks(gx, 0.25, gz, 0xfde047, 16);
+            triggerImpactFlash();
+          }
+          if (p >= 0.88 && !player._spinDragTipGrounded) {
+            player._spinDragTipGrounded = true;
+            player.sword.bladeTip.getWorldPosition(tmpTip);
+            spawnDust(tmpTip.x, tmpTip.z, 3);
+            spawnSparks(tmpTip.x, 0.08, tmpTip.z, 0xfde047, 5);
+          }
         }
         if ((player.state === 'chargeUlt' || player.state === 'comboUlt') && bulletTimeStage === 1) {
           camState.bulletOrbit += rawDt * 2.1;
-          if (p >= 0.62) {
+          if (p >= 0.64) {
             bulletTimeStage = 2; timeScale = 1.0; SFX.crack(); camShake = 0.28;
             const gx = player.pos.x + Math.sin(player.yaw) * 1.4, gz = player.pos.z + Math.cos(player.yaw) * 1.4;
             spawnGroundCrack(gx, gz, 1.35);
@@ -1882,7 +2082,7 @@
       if (rPl > ARENA_PLAY_R) player.pos.multiplyScalar(ARENA_PLAY_R / rPl);
       player.group.position.copy(player.pos);
       player.group.rotation.y = player.yaw;
-      applyNuonuo11BonePose(t, dt);
+      applyNuonuo11BonePose(t, playerDt);
 
       // Update Nuonuo Grounding Shadow (scales & fades with jump/somersault height!)
       const pHeight = player.pos.y + Math.max(0, player.rollPivot.position.y - 0.62);
