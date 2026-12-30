@@ -354,9 +354,11 @@
     }
     body.portrait-tv #tvHint { display: none; }
     body.portrait-tv #dojoPanel {
-      top: calc(env(safe-area-inset-top, 0px) + var(--tv-h, 42vh) + 56px);
-      left: 8px; right: 8px; width: auto; max-width: none; padding: 6px 8px;
+      top: calc(env(safe-area-inset-top, 0px) + var(--tv-h, 42vh) + 54px);
+      left: 8px; right: 8px; width: auto; max-width: none; padding: 4px 8px;
     }
+    body.portrait-tv #dojoPanel .dojo-hint { font-size: 10.5px; margin-top: 2px; }
+    body.portrait-tv #dojoPanel .input-hist { display: none; }
     #portraitMidDock { display: none; }
     body.portrait-tv #portraitMidDock {
       display: flex; flex-direction: column; align-items: center; gap: 10px;
@@ -3552,12 +3554,7 @@
             dojoDummy.velX += kDir.z * impulse;
             dojoDummy.velZ -= kDir.x * impulse;
             hitstopT = meta.hitstop || 0.06; camShake = Math.max(camShake, isEvade ? 0.12 : (finalDmg >= 45 ? 0.15 : 0.07));
-            if (!isEvade && (d.hp <= 0 || isCrit)) {
-              SFX.execute();
-              if (finalDmg >= 45) SFX.hit(true);
-            } else {
-              SFX.hit(finalDmg >= 45 || isEvade);
-            }
+            SFX.hit(finalDmg >= 45 || isEvade);
             spawnSparks(dojoDummy.pos.x, 1.0, dojoDummy.pos.z, isEvade ? 0x60a5fa : 0xfef08a, 10);
             spawnFloatingText(dojoDummy.pos.x, 2.0, dojoDummy.pos.z, isEvade ? `鐵山靠 -${finalDmg}` : `-${finalDmg}`, isEvade ? '#60a5fa' : '#fde047', 1.15);
           }
