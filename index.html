@@ -121,16 +121,18 @@
       z-index: 25;
       transition: opacity 0.2s;
     }
+    .bottom-strip.collapsed { display: none; }
     body.bullet-time .bottom-strip { opacity: 0; pointer-events: none; }
     .bottom-strip button { padding: 4px 7px; font-size: 10.5px; }
     .pc-hint { width: 100%; text-align: center; font-size: 10px; color: #94a3b8; margin-top: 2px; }
 
     #touchControls { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 24; }
     #touchControls.visible { display: block; }
+    body.bullet-time #touchControls { opacity: 0.25; }
     .joy-zone {
       position: fixed;
       left: max(14px, env(safe-area-inset-left));
-      bottom: max(62px, calc(env(safe-area-inset-bottom) + 54px));
+      bottom: max(22px, calc(env(safe-area-inset-bottom) + 16px));
       width: 112px; height: 112px;
       border-radius: 50%;
       background: rgba(15, 23, 42, 0.42);
@@ -142,28 +144,114 @@
       width: 44px; height: 44px; margin-left: -22px; margin-top: -22px;
       border-radius: 50%; background: rgba(253, 224, 71, 0.82); border: 2px solid #fff;
     }
-    .pad-right {
+    .pad-right.abc-arc {
       position: fixed;
-      right: max(12px, env(safe-area-inset-right));
-      bottom: max(58px, calc(env(safe-area-inset-bottom) + 50px));
-      display: grid; grid-template-columns: repeat(3, 52px); gap: 7px; pointer-events: auto;
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px));
+      width: 178px; height: 164px;
+      pointer-events: auto;
     }
     .tbtn {
-      height: 52px; width: 52px; border-radius: 50%; font-size: 11px; font-weight: 700;
-      display: flex; align-items: center; justify-content: center; text-align: center;
-      background: rgba(15, 23, 42, 0.72); border: 2px solid rgba(148, 163, 184, 0.55); color: #f8fafc; padding: 2px;
+      position: absolute;
+      border-radius: 50%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; line-height: 1.05;
+      background: rgba(15, 23, 42, 0.78);
+      border: 2px solid rgba(148, 163, 184, 0.55);
+      color: #f8fafc; padding: 2px;
+      user-select: none; touch-action: none;
+      transition: transform 0.08s, border-color 0.14s, background 0.14s;
     }
-    .tbtn.atk  { border-color: #f87171; background: rgba(127, 29, 29, 0.75); }
-    .tbtn.ult  { border-color: #fde047; background: rgba(146, 64, 14, 0.82); color: #fef08a; }
-    .tbtn.grd  { border-color: #60a5fa; background: rgba(30, 58, 138, 0.75); }
-    .tbtn.evd  { border-color: #34d399; background: rgba(6, 78, 59, 0.75); }
-    .tbtn.bell { border-color: #f59e0b; background: rgba(120, 53, 15, 0.75); }
+    .tbtn:active { transform: scale(0.93); }
+    .tbtn .k { font-size: 16px; font-weight: 800; letter-spacing: 0.5px; }
+    .tbtn .sub { font-size: 9.5px; font-weight: 600; opacity: 0.9; margin-top: 1px; white-space: nowrap; }
+    .tbtn .glow-ring {
+      position: absolute; inset: -6px; border-radius: 50%;
+      border: 2.5px solid transparent; pointer-events: none; opacity: 0;
+    }
+    .tbtn.btn-a { width: 78px; height: 78px; right: 2px; bottom: 2px; border-color: #f87171; background: rgba(127, 29, 29, 0.80); }
+    .tbtn.btn-b { width: 64px; height: 64px; right: 92px; bottom: 12px; border-color: #60a5fa; background: rgba(30, 58, 138, 0.80); }
+    .tbtn.btn-c { width: 64px; height: 64px; right: 18px; bottom: 90px; border-color: #34d399; background: rgba(6, 78, 59, 0.80); }
+    .tbtn.mini-bell { width: 40px; height: 40px; right: 98px; bottom: 92px; font-size: 15px; border-color: #f59e0b; background: rgba(120, 53, 15, 0.82); }
+
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1.0); opacity: 0.95; }
+      50% { transform: scale(1.10); opacity: 0.55; }
+    }
+    @keyframes spinRing {
+      from { transform: rotate(0deg) scale(1.04); }
+      to   { transform: rotate(360deg) scale(1.04); }
+    }
+    .tbtn.glow-cyan .glow-ring {
+      opacity: 1; border-color: #38bdf8; border-top-color: #fff;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.9);
+      animation: spinRing 0.9s linear infinite;
+    }
+    .tbtn.glow-amber .glow-ring {
+      opacity: 1; border-color: #f59e0b; border-top-color: #fef08a;
+      box-shadow: 0 0 16px rgba(245, 158, 11, 0.95);
+      animation: pulseGlow 0.55s ease-in-out infinite;
+    }
+    .tbtn.glow-gold .glow-ring {
+      opacity: 1; border-color: #fde047; border-width: 3px;
+      box-shadow: 0 0 22px rgba(253, 224, 71, 1.0), inset 0 0 10px rgba(253, 224, 71, 0.55);
+      animation: pulseGlow 0.42s ease-in-out infinite;
+    }
+    .tbtn.glow-charge .glow-ring {
+      opacity: 1; border-color: #ef4444; border-style: dashed;
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.95);
+      animation: spinRing 0.65s linear infinite;
+    }
+
+    #dojoPanel {
+      display: none;
+      position: fixed;
+      top: max(62px, 10dvh);
+      left: max(10px, env(safe-area-inset-left));
+      width: min(310px, 88vw);
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(10, 15, 28, 0.86);
+      border: 1px solid rgba(253, 224, 71, 0.42);
+      color: #f8fafc;
+      z-index: 26;
+      backdrop-filter: blur(6px);
+      font-size: 11.5px;
+    }
+    #dojoPanel.visible { display: block; }
+    .dojo-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 6px; }
+    .dojo-title { font-weight: 800; color: #fde047; font-size: 12px; }
+    .dojo-nav { display: flex; gap: 4px; align-items: center; }
+    .dojo-nav button { padding: 2px 7px; font-size: 11px; }
+    .dojo-steps { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+    .dojo-step {
+      padding: 3px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700;
+      background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(148, 163, 184, 0.3); color: #94a3b8;
+    }
+    .dojo-step.active {
+      border-color: #fde047; color: #fef08a; background: rgba(146, 64, 14, 0.65);
+      box-shadow: 0 0 8px rgba(253, 224, 71, 0.45);
+    }
+    .dojo-step.done {
+      border-color: #34d399; color: #6ee7b7; background: rgba(6, 78, 59, 0.65);
+    }
+    .dojo-hint { font-size: 11px; color: #cbd5e1; line-height: 1.35; margin-bottom: 5px; }
+    .input-hist { display: flex; gap: 3px; flex-wrap: wrap; min-height: 18px; }
+    .hist-chip {
+      padding: 1px 5px; border-radius: 4px; font-size: 9.5px; font-weight: 700;
+      background: rgba(51, 65, 85, 0.85); color: #e2e8f0;
+    }
 
     @media (max-width: 767px) {
       .pc-hint { display: none; }
       .bottom-strip { bottom: max(4px, env(safe-area-inset-bottom)); padding: 3px 5px; }
       .bottom-strip button { padding: 3px 5px; font-size: 9.5px; }
       .bar-bg { width: 64px; }
+      .pad-right.abc-arc { width: 162px; height: 150px; }
+      .tbtn.btn-a { width: 70px; height: 70px; }
+      .tbtn.btn-b { width: 58px; height: 58px; right: 82px; }
+      .tbtn.btn-c { width: 58px; height: 58px; right: 16px; bottom: 80px; }
+      .tbtn.mini-bell { width: 36px; height: 36px; right: 88px; bottom: 84px; }
     }
   </style>
 </head>
@@ -187,29 +275,43 @@
       <span class="score-pill" id="scorePill">擊破: 0 ｜ 招架: 0</span>
     </div>
     <div class="group">
+      <button id="btnDojo">🥋 連技道場</button>
       <button id="btnAutoDemo">電影自動演示</button>
       <button id="btnHair" class="toggle-on">頭髮: 開</button>
       <button id="btnTheme">晨曦</button>
       <button id="btnLock" class="toggle-on">軟鎖定: 開</button>
-      <button id="btnTouch">觸控搖桿</button>
+      <button id="btnTouch" class="toggle-on">手把HUD</button>
+      <button id="btnDevMoves">🛠 測試招式</button>
     </div>
   </div>
 
   <div id="moveCallout">待機</div>
 
-  <div id="touchControls">
+  <div id="dojoPanel">
+    <div class="dojo-head">
+      <span class="dojo-title" id="dojoTitle">第1課【基礎三連】</span>
+      <div class="dojo-nav">
+        <button id="btnDummyMode">木人：靜止</button>
+        <button id="btnDojoPrev">◀</button>
+        <button id="btnDojoNext">▶</button>
+      </div>
+    </div>
+    <div class="dojo-steps" id="dojoSteps"></div>
+    <div class="dojo-hint" id="dojoHint">依亮燈順序按下 A / B / C 體驗全部招式</div>
+    <div class="input-hist" id="inputHist"></div>
+  </div>
+
+  <div id="touchControls" class="visible">
     <div class="joy-zone" id="joyZone"><div class="joy-knob" id="joyKnob"></div></div>
-    <div class="pad-right">
-      <button class="tbtn ult"  data-t="ult">大招<br>子彈</button>
-      <button class="tbtn grd"  data-t="guard">格擋<br>招架</button>
-      <button class="tbtn bell" data-t="bell">銅鈴<br>小白</button>
-      <button class="tbtn atk"  data-t="atk">揮斬<br>蓄力</button>
-      <button class="tbtn evd"  data-t="evade">閃躲<br>翻滾</button>
-      <button class="tbtn"      data-t="jump">快落<br>跳躍</button>
+    <div class="pad-right abc-arc">
+      <button class="tbtn mini-bell" id="btnBellMini" data-g="BELL" title="召喚小白 / 大白">🔔</button>
+      <button class="tbtn btn-c" id="btnC" data-g="C"><span class="glow-ring"></span><span class="k">C</span><span class="sub" id="lblC">勢・跳躍</span></button>
+      <button class="tbtn btn-b" id="btnB" data-g="B"><span class="glow-ring"></span><span class="k">B</span><span class="sub" id="lblB">守・翻滾</span></button>
+      <button class="tbtn btn-a" id="btnA" data-g="A"><span class="glow-ring"></span><span class="k">A</span><span class="sub" id="lblA">斬・蓄力</span></button>
     </div>
   </div>
 
-  <div class="bottom-strip" id="quickMoves">
+  <div class="bottom-strip collapsed" id="quickMoves">
     <button data-mv="evade">① 鐵山靠(氣12)</button>
     <button data-mv="roll">② 翻滾(氣12)</button>
     <button data-mv="parry">③ 招架</button>
@@ -222,7 +324,7 @@
     <button data-mv="comboUlt">⑩ 連段大招(氣60)</button>
     <button data-mv="spinDrag">⑪ 旋風拖劍斬(氣45)</button>
     <button data-mv="bell">🔔 小銅鈴</button>
-    <div class="pc-hint">PC：WASD 走位｜Shift+WASD 衝刺跑／雙擊 Shift 翻滾｜左鍵(連點ABC / 長按蓄力)｜右鍵(拖曳轉視角 / 點擊格擋招架)｜Space 快落跳｜E 大招｜F 旋風拖劍斬｜Q 銅鈴</div>
+    <div class="pc-hint">手把模式：左搖桿/WASD(推底自動衝刺)｜J=A(斬/長按蓄力)｜K=B(守/翻滾/鐵山靠)｜L或Space=C(跳/發光派生大招/長按銅鈴)｜支援藍牙實體手把</div>
   </div>
 
   <script type="importmap">
@@ -1138,6 +1240,7 @@
       state: 'idle', stateT: 0, stateDur: 0,
       walkPhase: 0, moveDur: 0, isSprinting: false, runBlend: 0, turnLean: 0,
       comboStep: 0, comboWindow: 0, autoComboLeft: 0, counterWindow: 0,
+      tackleChainWindow: 0, cLinkWindow: 0, cHolding: false, cHoldT: 0, cBellFired: false, chargeFromTackle: false,
       parryCooldown: 0, rollCooldown: 0, _doubleRollLeft: 0, demoBellTimer: 15.0, bellCount: 0,
       chargeTime: 0, chargeTier: 0, hitSet: new Set(),
       invulnT: 0, landSquash: 0, bellSwing: 0,
@@ -1600,8 +1703,162 @@
       spinDrag:    { label: '⑪ 旋風拖劍斬 (2圈甩飛・4倍劍長水平浮空下落斬)', dur: 2.00, active: [0.22, 1.48], dmg: 92, kb: 12.5, hitstop: 0.11, lunge: 0, cost: 45 },
     };
 
+    // =========================================================================
+    // 6.5. Wudang Wooden Dummy & 6-Lesson Combo Dojo
+    // =========================================================================
+    const dojoDummy = (() => {
+      const grp = new THREE.Group();
+      const pivot = new THREE.Group();
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x926239, roughness: 0.78 });
+      const bandMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6, metalness: 0.3 });
+      const teleRingMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.0, side: THREE.DoubleSide });
+
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.62, 0.20, 8), stoneMat);
+      base.position.y = 0.10;
+      grp.add(base);
+
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 1.38, 12), woodMat);
+      trunk.position.y = 0.85;
+      pivot.add(trunk);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 10), woodMat);
+      head.position.y = 1.66;
+      pivot.add(head);
+
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.14, 12), bandMat);
+      band.position.y = 1.15;
+      pivot.add(band);
+
+      const armPivot = new THREE.Group();
+      armPivot.position.set(0, 1.24, 0);
+      const armBar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.92, 8), woodMat);
+      armBar.rotation.z = Math.PI * 0.5;
+      armPivot.add(armBar);
+      const fwdPeg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.42, 8), woodMat);
+      fwdPeg.rotation.x = Math.PI * 0.5;
+      fwdPeg.position.set(0, -0.14, 0.24);
+      armPivot.add(fwdPeg);
+      pivot.add(armPivot);
+
+      const teleRing = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.88, 28), teleRingMat);
+      teleRing.rotation.x = -Math.PI * 0.5;
+      teleRing.position.y = 0.04;
+      grp.add(teleRing);
+
+      grp.add(pivot);
+      grp.position.set(0, 0, -2.8);
+      grp.visible = false;
+      scene.add(grp);
+
+      return {
+        group: grp, pivot, armPivot, trunkMat: woodMat, teleRingMat,
+        pos: grp.position, hurtR: 0.55,
+        tiltX: 0, tiltZ: 0, velX: 0, velZ: 0,
+        hitFlash: 0, counterMode: false, telegraphT: 0, strikeCD: 1.6, didParryThisSwing: false
+      };
+    })();
+
+    const DOJO_LESSONS = [
+      { title: '第1課【基礎三連】', hint: '連續點擊 A 鍵（或 J）3 次打出「縱斬 → 橫掃 → 強蓄力」', requireCounter: false,
+        steps: [{ mv: 'comboA', key: 'A 縱斬' }, { mv: 'comboB', key: 'A 橫掃' }, { mv: 'comboC', key: 'A 強蓄力' }] },
+      { title: '第2課【聚氣重劈】', hint: '長按 A 鍵（或 J）約 0.5 秒看到橙紅閃光再放開', requireCounter: false,
+        steps: [{ mv: 'chargeLight', key: '長按A 重劈' }] },
+      { title: '第3課【鐵山跳段】', hint: '長按 A 蓄力中按 B（鐵山靠），頂撞後立刻再長按 A 直上真蓄力斬', requireCounter: false,
+        steps: [{ mv: 'evade', key: '蓄力中按B 鐵山' }, { mv: 'chargeUlt', key: '長按A 真蓄力斬' }] },
+      { title: '第4課【旋風飛劍】', hint: '先按 A 起手 → 按 B 鐵山靠 → 看 C 發亮立刻按下「旋風拖劍斬」', requireCounter: false,
+        steps: [{ mv: 'comboA', key: 'A 起手' }, { mv: 'evade', key: 'B 鐵山靠' }, { mv: 'spinDrag', key: 'C發光 旋風斬' }] },
+      { title: '第5課【見切反擊】', hint: '等木頭人腳下閃紅光揮臂時按 B 精準招架 → A 發亮立刻反擊', requireCounter: true,
+        steps: [{ mv: 'parry', key: '紅光按B 招架' }, { mv: 'counter', key: 'A發光 反擊' }] },
+      { title: '第6課【太極奧義】', hint: '按 A → A 連段後，看到 C 爆金光立刻按下「連段真蓄力斬」', requireCounter: false,
+        steps: [{ mv: 'comboA', key: 'A 縱斬' }, { mv: 'comboB', key: 'A 橫掃' }, { mv: 'comboUlt', key: 'C金光 真蓄力' }] },
+    ];
+
+    const dojoState = { active: false, lessonIdx: 0, stepIdx: 0, doneCount: 0, inputHist: [] };
+
+    function pushInputHist(tag) {
+      dojoState.inputHist.unshift(tag);
+      if (dojoState.inputHist.length > 6) dojoState.inputHist.length = 6;
+      const el = document.getElementById('inputHist');
+      if (el) el.innerHTML = dojoState.inputHist.map(x => `<span class="hist-chip">${x}</span>`).join('');
+    }
+
+    function renderDojoUI(customHint) {
+      const L = DOJO_LESSONS[dojoState.lessonIdx];
+      document.getElementById('dojoTitle').textContent = L.title;
+      document.getElementById('dojoSteps').innerHTML = L.steps.map((st, idx) => {
+        const cls = idx < dojoState.stepIdx ? 'done' : (idx === dojoState.stepIdx ? 'active' : '');
+        return `<span class="dojo-step ${cls}">${idx + 1}. ${st.key}</span>`;
+      }).join('');
+      document.getElementById('dojoHint').textContent = customHint || L.hint;
+      const dm = document.getElementById('btnDummyMode');
+      if (dm) {
+        dm.textContent = dojoDummy.counterMode ? '木人：反擊' : '木人：靜止';
+        dm.classList.toggle('toggle-on', dojoDummy.counterMode);
+      }
+    }
+
+    function selectDojoLesson(idx) {
+      dojoState.lessonIdx = (idx + DOJO_LESSONS.length) % DOJO_LESSONS.length;
+      dojoState.stepIdx = 0;
+      const L = DOJO_LESSONS[dojoState.lessonIdx];
+      dojoDummy.counterMode = Boolean(L.requireCounter);
+      dojoDummy.telegraphT = 0;
+      dojoDummy.strikeCD = 1.1;
+      renderDojoUI();
+    }
+
+    function toggleDojo(on) {
+      dojoState.active = on;
+      dojoDummy.group.visible = on;
+      document.getElementById('dojoPanel').classList.toggle('visible', on);
+      const btn = document.getElementById('btnDojo');
+      btn.classList.toggle('toggle-on', on);
+      btn.textContent = on ? '🥋 離開道場' : '🥋 連技道場';
+      for (const d of dragons) d.group.visible = !on;
+      if (on) {
+        player.pos.set(0, 0, 1.4);
+        player.yaw = Math.PI;
+        player.ultGauge = 100;
+        selectDojoLesson(dojoState.lessonIdx);
+        showCallout('武當木頭人連技道場開啟！（氣力無限）');
+      } else {
+        showCallout('返回武當太極實戰！');
+      }
+    }
+
+    function onDojoMove(mv) {
+      if (!dojoState.active) return;
+      const L = DOJO_LESSONS[dojoState.lessonIdx];
+      const expected = L.steps[dojoState.stepIdx];
+      if (!expected) return;
+      if (mv === expected.mv) {
+        dojoState.stepIdx++;
+        if (dojoState.stepIdx >= L.steps.length) {
+          dojoState.doneCount++;
+          SFX.parry();
+          spawnShockwaveRing(dojoDummy.pos.x, dojoDummy.pos.z, 0xfde047, 4.2);
+          spawnFloatingText(dojoDummy.pos.x, 2.2, dojoDummy.pos.z, '課題通關!', '#34d399', 1.3);
+          showCallout(`🥋 ${L.title} 通關！`);
+          renderDojoUI('完美通關！可按 ▶ 挑戰下一課');
+          setTimeout(() => { if (dojoState.active) { dojoState.stepIdx = 0; renderDojoUI(); } }, 1400);
+        } else {
+          renderDojoUI(`好！下一步：${L.steps[dojoState.stepIdx].key}`);
+        }
+      } else if (mv !== 'roll' && mv !== 'guard') {
+        if (dojoState.stepIdx > 0 && mv === L.steps[0].mv) dojoState.stepIdx = 1;
+        else dojoState.stepIdx = 0;
+        renderDojoUI(`節奏斷開，請看下一步：${L.steps[dojoState.stepIdx].key}`);
+      }
+    }
+
     function faceNearestDragon() {
-      if (!player.softLock || dragons.length === 0) return;
+      if (!player.softLock) return;
+      if (dojoState.active) {
+        player.yaw = Math.atan2(dojoDummy.pos.x - player.pos.x, dojoDummy.pos.z - player.pos.z);
+        return;
+      }
+      if (dragons.length === 0) return;
       let best = null, bestD = 999;
       for (const d of dragons) {
         if (d.aiState === 'dead') continue;
@@ -1614,15 +1871,22 @@
     }
 
     function turnTowardNearestDragon(rate, dt) {
-      if (!player.softLock || dragons.length === 0) return;
-      let best = null, bestD = 999;
-      for (const d of dragons) {
-        if (d.aiState === 'dead') continue;
-        const dist = d.pos.distanceTo(player.pos);
-        if (dist < bestD) { bestD = dist; best = d; }
+      if (!player.softLock) return;
+      let tgt = null;
+      if (dojoState.active) {
+        tgt = dojoDummy.pos;
+      } else {
+        if (dragons.length === 0) return;
+        let best = null, bestD = 999;
+        for (const d of dragons) {
+          if (d.aiState === 'dead') continue;
+          const dist = d.pos.distanceTo(player.pos);
+          if (dist < bestD) { bestD = dist; best = d; }
+        }
+        if (best && bestD < 12.0) tgt = best.pos;
       }
-      if (best && bestD < 12.0) {
-        const targetYaw = Math.atan2(best.pos.x - player.pos.x, best.pos.z - player.pos.z);
+      if (tgt) {
+        const targetYaw = Math.atan2(tgt.x - player.pos.x, tgt.z - player.pos.z);
         let dYaw = targetYaw - player.yaw;
         while (dYaw > Math.PI) dYaw -= Math.PI * 2;
         while (dYaw < -Math.PI) dYaw += Math.PI * 2;
@@ -1693,15 +1957,30 @@
 
       if (name === 'evade' || name === 'roll') {
         player.invulnT = name === 'roll' ? 0.40 : 0.24; SFX.slash(false);
+        if (name === 'evade') { player.tackleChainWindow = 0.95; player.cLinkWindow = 0.95; }
       } else if (name === 'spinDrag') {
+        if (player.tackleChainWindow > 0) {
+          player.ultGauge = Math.min(100, player.ultGauge + 8);
+          qiDonutMat.uniforms.uFlash.value = 1.0;
+          spawnFloatingText(player.pos.x, 1.8, player.pos.z, '完美目押!', '#38bdf8', 1.1);
+        }
+        player.tackleChainWindow = 0;
         player._spinDragLaunched = false; player._spinDragSlammed = false; player._spinDragTipGrounded = false;
         SFX.slash(true);
       } else if (name === 'chargeUlt' || name === 'comboUlt') {
+        if (name === 'comboUlt' && player.cLinkWindow > 0) {
+          player.ultGauge = Math.min(100, player.ultGauge + 8);
+          qiDonutMat.uniforms.uFlash.value = 1.0;
+          spawnFloatingText(player.pos.x, 1.8, player.pos.z, '完美目押!', '#fde047', 1.15);
+        }
+        player.cLinkWindow = 0;
         bulletTimeStage = 1; timeScale = 0.16;
         document.body.classList.add('bullet-time'); SFX.bullet();
       } else if (['light', 'comboA', 'comboB', 'comboC', 'chargeLight', 'counter'].includes(name)) {
+        if (['comboA', 'comboB', 'comboC', 'chargeLight'].includes(name)) player.cLinkWindow = 0.85;
         SFX.slash(['comboC', 'chargeLight', 'counter'].includes(name));
       }
+      if (dojoState.active) onDojoMove(name);
     }
 
     function triggerBell() {
@@ -1728,39 +2007,129 @@
     }
 
     // =========================================================================
-    // 7. Input Handling (PC WASD/Mouse/Space/Shift + iPhone Virtual Joystick)
+    // 7. Zero-Mouse Gamepad-First A/B/C Input + Native Gamepad API
     // =========================================================================
-    const keys = {}, joyVec = { x: 0, y: 0 };
+    const keys = {}, joyVec = { x: 0, y: 0 }, gpVec = { x: 0, y: 0 };
     const camState = { yaw: 0.35, pitch: 0.34, dist: 7.4, bulletOrbit: 0 };
-    let lmbDown = false, rmbDown = false, rmbMoved = false, rmbStartX = 0, rmbStartY = 0, lastShiftTap = 0;
+    let rmbDown = false, rmbMoved = false, rmbStartX = 0, rmbStartY = 0;
 
-    function triggerAttackPress() {
-      if (player.counterWindow > 0) { startMove('counter'); player.counterWindow = 0; return; }
-      if (player.comboWindow > 0) {
-        if (player.comboStep === 1) { player.comboStep = 2; startMove('comboB'); return; }
-        if (player.comboStep === 2) { player.comboStep = 3; startMove('comboC'); return; }
-      }
-      player.state = 'chargeHold'; player.chargeTime = 0; player.chargeTier = 0;
+    function isMovingInput() {
+      const mx = joyVec.x + gpVec.x + (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
+      const mz = joyVec.y + gpVec.y + (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0) - (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0);
+      return Math.hypot(mx, mz) > 0.15;
     }
 
-    function triggerAttackRelease() {
-      if (player.state === 'chargeHold') {
-        if (player.chargeTime >= 0.32) startMove('chargeLight');
-        else { player.comboStep = 1; player.comboWindow = 0.78; startMove('comboA'); }
+    function pressBtnA() {
+      SFX.unlock();
+      if (player.counterWindow > 0) {
+        pushInputHist('A(反擊)');
+        player.ultGauge = Math.min(100, player.ultGauge + 8);
+        qiDonutMat.uniforms.uFlash.value = 1.0;
+        spawnFloatingText(player.pos.x, 1.8, player.pos.z, '完美目押!', '#f59e0b', 1.15);
+        startMove('counter'); player.counterWindow = 0; return;
       }
+      if (!player.onGround) {
+        pushInputHist('A(空斬)');
+        startMove('comboC'); return;
+      }
+      if (player.comboWindow > 0) {
+        if (player.comboStep === 1) { pushInputHist('A(橫掃)'); player.comboStep = 2; player.comboWindow = 0.85; startMove('comboB'); return; }
+        if (player.comboStep === 2) { pushInputHist('A(強蓄)'); player.comboStep = 3; player.comboWindow = 0; startMove('comboC'); return; }
+      }
+      player.state = 'chargeHold';
+      if (player.tackleChainWindow > 0) {
+        player.chargeTime = 0.48; player.chargeTier = 2; player.chargeFromTackle = true;
+        player.tackleChainWindow = 0;
+        SFX.charge(2);
+        showCallout('鐵山跳段！直接二段蓄力（金光放開直上真蓄力斬）');
+      } else {
+        player.chargeTime = 0; player.chargeTier = 0; player.chargeFromTackle = false;
+      }
+    }
+
+    function releaseBtnA() {
+      if (player.state === 'chargeHold') {
+        const ht = player.chargeTime;
+        player.chargeFromTackle = false;
+        if (ht >= 0.95) {
+          pushInputHist(`長按A ${ht.toFixed(1)}s`);
+          if (player.ultGauge >= 65) startMove('chargeUlt');
+          else if (player.ultGauge >= 20) startMove('chargeLight');
+          else startMove('comboC');
+        } else if (ht >= 0.45) {
+          pushInputHist(`長按A ${ht.toFixed(1)}s`);
+          if (player.ultGauge >= 20) startMove('chargeLight');
+          else startMove('comboC');
+        } else {
+          pushInputHist('A(縱斬)');
+          if (dojoState.active && (dojoState.lessonIdx === 1 || dojoState.lessonIdx === 2)) {
+            renderDojoUI('放太早了！請長按 A 等到橙紅／金光閃爍再放開');
+          }
+          player.comboStep = 1; player.comboWindow = 0.85; startMove('comboA');
+        }
+      }
+    }
+
+    function pressBtnB() {
+      SFX.unlock();
+      const canTackle = player.state === 'chargeHold' || ['comboA', 'comboB', 'comboC', 'light', 'chargeLight'].includes(player.state);
+      if (canTackle) {
+        pushInputHist('B(鐵山靠)');
+        player.chargeFromTackle = false;
+        startMove('evade');
+        return;
+      }
+      if (isMovingInput()) {
+        pushInputHist('B(翻滾)');
+        startMove('roll');
+      } else {
+        pushInputHist('B(守/招架)');
+        triggerGuardOrParry();
+      }
+    }
+
+    function pressBtnC() {
+      SFX.unlock();
+      if (player.tackleChainWindow > 0 && player.ultGauge >= 45) {
+        pushInputHist('C(旋風斬!)');
+        startMove('spinDrag');
+        return;
+      }
+      if ((player.comboStep >= 2 || player.cLinkWindow > 0) && player.ultGauge >= 60) {
+        pushInputHist('C(真蓄力!)');
+        startMove('comboUlt');
+        return;
+      }
+      player.cHolding = true; player.cHoldT = 0; player.cBellFired = false;
+    }
+
+    function releaseBtnC() {
+      if (player.cHolding && !player.cBellFired && player.cHoldT < 0.40) {
+        if (player.onGround) {
+          pushInputHist('C(跳躍)');
+          player.velY = 9.8; player.onGround = false; showCallout('C 輕功跳躍');
+        }
+      }
+      player.cHolding = false;
     }
 
     function triggerGuardOrParry() {
-      const parriedDragon = (player.parryCooldown <= 0 && player.state !== 'parry')
+      const dummyParry = dojoState.active && dojoDummy.counterMode &&
+        player.parryCooldown <= 0 && player.state !== 'parry' &&
+        !dojoDummy.didParryThisSwing && dojoDummy.telegraphT >= 0.25 && dojoDummy.telegraphT <= 0.92;
+      const parriedDragon = (!dojoState.active && player.parryCooldown <= 0 && player.state !== 'parry')
         ? dragons.find(d => (d.aiState === 'telegraph' || d.aiState === 'fireWindup') && !d.didHitThisStrike && d.aiT > 0.25 && d.pos.distanceTo(player.pos) < 4.2)
         : null;
-      if (parriedDragon) {
+      if (parriedDragon || dummyParry) {
         player.parryCooldown = 1.15;
-        parriedDragon.aiState = 'hit';
-        parriedDragon.aiT = 0;
-        parriedDragon.dizzyT = 0.85;
-        parriedDragon.didHitThisStrike = true;
-        SFX.parry(); player.parries++; player.counterWindow = 0.85;
+        if (parriedDragon) {
+          parriedDragon.aiState = 'hit'; parriedDragon.aiT = 0; parriedDragon.dizzyT = 0.85; parriedDragon.didHitThisStrike = true;
+        }
+        if (dummyParry) {
+          dojoDummy.didParryThisSwing = true; dojoDummy.telegraphT = 0; dojoDummy.strikeCD = 1.8;
+          dojoDummy.velX = -3.8;
+        }
+        SFX.parry(); player.parries++; player.counterWindow = 0.95;
         player.ultGauge = Math.min(100, player.ultGauge + 28);
         timeScale = 0.28; setTimeout(() => { if (bulletTimeStage === 0) timeScale = 1.0; }, 160);
         spawnSparks(player.pos.x, 0.9, player.pos.z, 0xfef08a, 14);
@@ -1776,38 +2145,31 @@
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
       const k = e.code; keys[k] = true; SFX.unlock();
-      if (k === 'Space' && player.onGround) { player.velY = 9.8; player.onGround = false; showCallout('快落跳躍'); }
-      else if (k === 'ShiftLeft' || k === 'ShiftRight') {
-        const now = performance.now();
-        if (now - lastShiftTap < 300) startMove('roll');
-        else if (!keys['KeyW'] && !keys['KeyA'] && !keys['KeyS'] && !keys['KeyD']) startMove('evade');
-        lastShiftTap = now;
-      } else if (k === 'KeyE') { startMove(player.comboStep >= 2 ? 'comboUlt' : 'chargeUlt'); }
-      else if (k === 'KeyF') { startMove('spinDrag'); }
-      else if (k === 'KeyQ') { triggerBell(); }
+      if (k === 'KeyJ') pressBtnA();
+      else if (k === 'KeyK') pressBtnB();
+      else if (k === 'KeyL' || k === 'Space') { e.preventDefault(); pressBtnC(); }
+      else if (k === 'KeyQ') { pushInputHist('🔔 銅鈴'); triggerBell(); }
     });
-    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+    window.addEventListener('keyup', (e) => {
+      const k = e.code; keys[k] = false;
+      if (k === 'KeyJ') releaseBtnA();
+      else if (k === 'KeyL' || k === 'Space') releaseBtnC();
+    });
 
     let draggingCam = false, lastMX = 0, lastMY = 0;
     canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
     canvasEl.addEventListener('pointerdown', (e) => {
       if (e.target !== canvasEl) return;
       SFX.unlock();
-      if (e.pointerType === 'touch') { draggingCam = true; lastMX = e.clientX; lastMY = e.clientY; return; }
-      if (e.button === 0) {
-        if (e.altKey) { draggingCam = true; lastMX = e.clientX; lastMY = e.clientY; }
-        else { lmbDown = true; triggerAttackPress(); }
+      if (e.pointerType === 'touch' || e.button === 0 || e.button === 1) {
+        draggingCam = true; lastMX = e.clientX; lastMY = e.clientY;
       } else if (e.button === 2) {
         rmbDown = true; rmbMoved = false; rmbStartX = e.clientX; rmbStartY = e.clientY;
         lastMX = e.clientX; lastMY = e.clientY;
-      } else if (e.button === 1) { draggingCam = true; lastMX = e.clientX; lastMY = e.clientY; }
+      }
     });
     window.addEventListener('pointerup', (e) => {
-      if (e.button === 0 && lmbDown) { lmbDown = false; triggerAttackRelease(); }
-      if (e.button === 2 && rmbDown) {
-        rmbDown = false;
-        if (!rmbMoved) { if (lmbDown) startMove('chargeUlt'); else triggerGuardOrParry(); }
-      }
+      if (e.button === 2 && rmbDown) { rmbDown = false; if (!rmbMoved) pressBtnB(); }
       draggingCam = false;
     });
     canvasEl.addEventListener('pointermove', (e) => {
@@ -1829,10 +2191,23 @@
     }, { passive: false });
 
     const touchEl = document.getElementById('touchControls');
-    if (IS_MOBILE) touchEl.classList.add('visible');
     document.getElementById('btnTouch').onclick = (e) => {
       touchEl.classList.toggle('visible'); e.target.classList.toggle('toggle-on', touchEl.classList.contains('visible'));
     };
+    document.getElementById('btnDevMoves').onclick = (e) => {
+      const qm = document.getElementById('quickMoves');
+      qm.classList.toggle('collapsed');
+      e.target.classList.toggle('toggle-on', !qm.classList.contains('collapsed'));
+    };
+    document.getElementById('btnDojo').onclick = () => toggleDojo(!dojoState.active);
+    document.getElementById('btnDojoPrev').onclick = () => selectDojoLesson(dojoState.lessonIdx - 1);
+    document.getElementById('btnDojoNext').onclick = () => selectDojoLesson(dojoState.lessonIdx + 1);
+    document.getElementById('btnDummyMode').onclick = () => {
+      dojoDummy.counterMode = !dojoDummy.counterMode;
+      dojoDummy.telegraphT = 0; dojoDummy.strikeCD = 1.0;
+      renderDojoUI();
+    };
+
     const joyZone = document.getElementById('joyZone'), joyKnob = document.getElementById('joyKnob');
     let joyPid = null;
     function updateJoy(cx, cy) {
@@ -1848,18 +2223,89 @@
     joyZone.addEventListener('pointermove', (e) => { if (e.pointerId === joyPid) updateJoy(e.clientX, e.clientY); });
     joyZone.addEventListener('pointerup', (e) => { if (e.pointerId === joyPid) { joyPid = null; joyVec.x = 0; joyVec.y = 0; joyKnob.style.transform = 'translate(0,0)'; } });
 
-    document.querySelectorAll('.tbtn[data-t]').forEach((btn) => {
-      btn.addEventListener('pointerdown', (e) => {
-        e.stopPropagation(); SFX.unlock(); const t = btn.dataset.t;
-        if (t === 'atk') triggerAttackPress();
-        else if (t === 'guard') triggerGuardOrParry();
-        else if (t === 'evade') { const now = performance.now(); startMove(now - lastShiftTap < 350 ? 'roll' : 'evade'); lastShiftTap = now; }
-        else if (t === 'jump' && player.onGround) { player.velY = 9.8; player.onGround = false; showCallout('快落跳躍'); }
-        else if (t === 'ult') startMove(player.comboStep >= 2 ? 'comboUlt' : 'chargeUlt');
-        else if (t === 'bell') triggerBell();
-      });
-      btn.addEventListener('pointerup', () => { if (btn.dataset.t === 'atk') triggerAttackRelease(); });
+    const btnAEl = document.getElementById('btnA');
+    const btnBEl = document.getElementById('btnB');
+    const btnCEl = document.getElementById('btnC');
+    const lblAEl = document.getElementById('lblA');
+    const lblBEl = document.getElementById('lblB');
+    const lblCEl = document.getElementById('lblC');
+
+    btnAEl.addEventListener('pointerdown', (e) => { e.stopPropagation(); pressBtnA(); });
+    btnAEl.addEventListener('pointerup', () => releaseBtnA());
+    btnAEl.addEventListener('pointercancel', () => releaseBtnA());
+    btnBEl.addEventListener('pointerdown', (e) => { e.stopPropagation(); pressBtnB(); });
+    btnCEl.addEventListener('pointerdown', (e) => { e.stopPropagation(); pressBtnC(); });
+    btnCEl.addEventListener('pointerup', () => releaseBtnC());
+    btnCEl.addEventListener('pointercancel', () => releaseBtnC());
+    document.getElementById('btnBellMini').addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); pushInputHist('🔔 銅鈴'); triggerBell();
     });
+
+    const gpPrev = new Array(16).fill(false);
+    function pollGamepad(rawDt) {
+      const gps = navigator.getGamepads ? navigator.getGamepads() : null;
+      const gp = gps && Array.from(gps).find(g => g && g.connected);
+      if (!gp) { gpVec.x = 0; gpVec.y = 0; return; }
+      const lx = Math.abs(gp.axes[0] || 0) > 0.16 ? gp.axes[0] : 0;
+      const ly = Math.abs(gp.axes[1] || 0) > 0.16 ? gp.axes[1] : 0;
+      gpVec.x = lx; gpVec.y = ly;
+      const rx = Math.abs(gp.axes[2] || 0) > 0.18 ? gp.axes[2] : 0;
+      const ry = Math.abs(gp.axes[3] || 0) > 0.18 ? gp.axes[3] : 0;
+      if (rx || ry) {
+        camState.yaw -= rx * 2.2 * rawDt;
+        camState.pitch = Math.max(0.10, Math.min(1.25, camState.pitch + ry * 1.6 * rawDt));
+      }
+      const bEdge = (idx) => {
+        const cur = Boolean(gp.buttons[idx]?.pressed);
+        const was = gpPrev[idx]; gpPrev[idx] = cur;
+        return cur && !was ? 1 : (!cur && was ? -1 : 0);
+      };
+      const eA = bEdge(2); if (eA === 1) pressBtnA(); else if (eA === -1) releaseBtnA();
+      const eB = bEdge(1); if (eB === 1) pressBtnB();
+      const eC = bEdge(0) || bEdge(3); if (eC === 1) pressBtnC(); else if (eC === -1) releaseBtnC();
+      if (bEdge(4) === 1) { pushInputHist('🔔 銅鈴'); triggerBell(); }
+      if (bEdge(5) === 1) { document.getElementById('btnLock').click(); }
+    }
+
+    function updateGamepadGlowUI() {
+      const clearGlow = (el) => el.classList.remove('glow-cyan', 'glow-amber', 'glow-gold', 'glow-charge');
+      clearGlow(btnAEl); clearGlow(btnBEl); clearGlow(btnCEl);
+
+      if (player.counterWindow > 0) {
+        btnAEl.classList.add('glow-amber'); lblAEl.textContent = '上撈反擊!';
+      } else if (player.state === 'chargeHold') {
+        btnAEl.classList.add(player.chargeTier >= 3 ? 'glow-gold' : 'glow-charge');
+        lblAEl.textContent = player.chargeTier >= 3 ? '滿段・放開!' : (player.chargeTier >= 2 ? '二段・放開!' : '聚氣中...');
+      } else if (player.comboWindow > 0 && player.comboStep === 1) {
+        btnAEl.classList.add('glow-amber'); lblAEl.textContent = '橫掃斬(連2)';
+      } else if (player.comboWindow > 0 && player.comboStep === 2) {
+        btnAEl.classList.add('glow-gold'); lblAEl.textContent = '強蓄力(連3)';
+      } else {
+        lblAEl.textContent = '斬・蓄力';
+      }
+
+      const canTackle = player.state === 'chargeHold' || ['comboA', 'comboB', 'comboC', 'light', 'chargeLight'].includes(player.state);
+      if (canTackle) {
+        btnBEl.classList.add('glow-cyan'); lblBEl.textContent = '鐵山靠!';
+      } else if (player.rollCooldown > 0 && isMovingInput()) {
+        lblBEl.textContent = `冷卻(${Math.ceil(player.rollCooldown)}s)`;
+      } else if (isMovingInput()) {
+        lblBEl.textContent = '翻滾閃避';
+      } else {
+        lblBEl.textContent = '格擋/招架';
+      }
+
+      if (player.tackleChainWindow > 0 && player.ultGauge >= 45) {
+        btnCEl.classList.add('glow-cyan'); lblCEl.textContent = '旋風飛劍!';
+      } else if ((player.comboStep >= 2 || player.cLinkWindow > 0) && player.ultGauge >= 60) {
+        btnCEl.classList.add('glow-gold'); lblCEl.textContent = '連段真蓄!';
+      } else if (player.cHolding) {
+        btnCEl.classList.add('glow-amber'); lblCEl.textContent = '長按召小白';
+      } else {
+        lblCEl.textContent = '勢・跳躍';
+      }
+      btnBEl.style.opacity = (player.rollCooldown > 0 && isMovingInput() && !canTackle) ? '0.45' : '1.0';
+    }
 
     document.getElementById('quickMoves').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-mv]'); if (!b) return;
@@ -2410,8 +2856,10 @@
         }
       }
 
-      // Movement (WASD / Virtual Joystick + Shift Sprint)
-      let mx = joyVec.x, mz = joyVec.y;
+      pollGamepad(rawDt);
+
+      // Movement (Left Stick / WASD with Auto-Sprint > 75%)
+      let mx = joyVec.x + gpVec.x, mz = joyVec.y + gpVec.y;
       if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
       if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
       if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
@@ -2420,7 +2868,7 @@
       if (mLen > 0.08 && (player.state === 'idle' || player.state === 'move')) {
         mx /= Math.max(1, mLen); mz /= Math.max(1, mLen);
         player.moveDur += dt;
-        player.isSprinting = Boolean(keys['ShiftLeft'] || keys['ShiftRight'] || player.moveDur > 0.65 || mLen > 0.92);
+        player.isSprinting = Boolean(keys['ShiftLeft'] || keys['ShiftRight'] || player.moveDur > 0.45 || mLen > 0.75);
         const targetBlend = player.isSprinting ? 1.0 : 0.35;
         player.runBlend += (targetBlend - player.runBlend) * Math.min(1, dt * 7.5);
         const cy = Math.cos(camState.yaw), sy = Math.sin(camState.yaw);
@@ -2463,6 +2911,17 @@
       if (player.rollCooldown > 0) player.rollCooldown = Math.max(0, player.rollCooldown - rawDt);
       if (player.comboWindow > 0) { player.comboWindow -= rawDt; if (player.comboWindow <= 0) player.comboStep = 0; }
       if (player.counterWindow > 0) player.counterWindow -= rawDt;
+      if (player.tackleChainWindow > 0) player.tackleChainWindow = Math.max(0, player.tackleChainWindow - rawDt);
+      if (player.cLinkWindow > 0) player.cLinkWindow = Math.max(0, player.cLinkWindow - rawDt);
+      if (player.cHolding && !player.cBellFired) {
+        player.cHoldT += rawDt;
+        if (player.cHoldT >= 0.40) {
+          player.cBellFired = true;
+          pushInputHist('長按C(銅鈴)');
+          triggerBell();
+        }
+      }
+      if (dojoState.active) player.ultGauge = 100;
 
       const playerDt = (bulletTimeStage === 1) ? rawDt * 0.85 : rawDt;
       if (player.state === 'idle') {
@@ -2473,8 +2932,12 @@
       }
       if (player.state === 'chargeHold') {
         player.chargeTime += rawDt;
-        const tier = player.chargeTime > 1.0 ? 3 : (player.chargeTime > 0.65 ? 2 : (player.chargeTime > 0.32 ? 1 : 0));
-        if (tier > player.chargeTier) { player.chargeTier = tier; SFX.charge(tier); }
+        const tier = player.chargeTime >= 0.95 ? 3 : (player.chargeTime >= 0.45 ? 2 : 1);
+        if (tier > player.chargeTier) {
+          player.chargeTier = tier; SFX.charge(tier);
+          if (tier === 2) showCallout('二段橙光！放開「強蓄力斬」或等金光');
+          if (tier === 3) showCallout('三段赤金爆閃！放開「真蓄力斬」!');
+        }
       } else if (player.state !== 'idle' && player.state !== 'move') {
         player.stateT += playerDt;
         const p = player.stateDur > 0 ? player.stateT / player.stateDur : 1;
@@ -2652,8 +3115,26 @@
       if (isActive) {
         player.sword.bladeBase.getWorldPosition(tmpBase);
         player.sword.bladeTip.getWorldPosition(tmpTip);
+        if (dojoState.active && !player.hitSet.has('dojoDummy')) {
+          const dCenter = new THREE.Vector3(dojoDummy.pos.x, 0.9, dojoDummy.pos.z);
+          const ramHit = (player.state === 'evade') && (dojoDummy.pos.distanceTo(player.pos) <= 1.95);
+          if (ramHit || distPointToSeg(dCenter, tmpBase, tmpTip) <= dojoDummy.hurtR + 0.42) {
+            player.hitSet.add('dojoDummy');
+            const isEvade = player.state === 'evade';
+            const finalDmg = Math.round(meta.dmg * (meta.dmg >= 45 ? 1.25 : 1.0));
+            dojoDummy.hitFlash = 0.22;
+            const kDir = new THREE.Vector3().subVectors(dojoDummy.pos, player.pos).setY(0).normalize();
+            const impulse = isEvade ? 9.5 : Math.min(14.0, meta.kb * 1.15);
+            dojoDummy.velX += kDir.z * impulse;
+            dojoDummy.velZ -= kDir.x * impulse;
+            hitstopT = meta.hitstop || 0.06; camShake = Math.max(camShake, isEvade ? 0.12 : (finalDmg >= 45 ? 0.15 : 0.07));
+            SFX.hit(finalDmg >= 45 || isEvade);
+            spawnSparks(dojoDummy.pos.x, 1.0, dojoDummy.pos.z, isEvade ? 0x60a5fa : 0xfef08a, 10);
+            spawnFloatingText(dojoDummy.pos.x, 2.0, dojoDummy.pos.z, isEvade ? `鐵山靠 -${finalDmg}` : `-${finalDmg}`, isEvade ? '#60a5fa' : '#fde047', 1.15);
+          }
+        }
         for (const d of dragons) {
-          if (d.aiState === 'dead' || player.hitSet.has(d.id)) continue;
+          if (dojoState.active || d.aiState === 'dead' || player.hitSet.has(d.id)) continue;
           const dCenter = new THREE.Vector3(d.pos.x, 0.85, d.pos.z);
           const ramHit = (player.state === 'evade') && (d.pos.distanceTo(player.pos) <= 1.95);
           if (ramHit || distPointToSeg(dCenter, tmpBase, tmpTip) <= d.hurtR + 0.40) {
@@ -2701,12 +3182,52 @@
         }
       }
 
+      // Update Wooden Dummy in Dojo Mode
+      if (dojoState.active) {
+        dojoDummy.velX += (-dojoDummy.tiltX * 52.0 - dojoDummy.velX * 6.5) * dt;
+        dojoDummy.velZ += (-dojoDummy.tiltZ * 52.0 - dojoDummy.velZ * 6.5) * dt;
+        dojoDummy.tiltX += dojoDummy.velX * dt;
+        dojoDummy.tiltZ += dojoDummy.velZ * dt;
+        dojoDummy.pivot.rotation.set(dojoDummy.tiltX, 0, dojoDummy.tiltZ);
+        if (dojoDummy.hitFlash > 0) {
+          dojoDummy.hitFlash -= dt;
+          dojoDummy.trunkMat.emissive.setHex(0xfde047);
+          dojoDummy.trunkMat.emissiveIntensity = dojoDummy.hitFlash * 2.5;
+        } else {
+          dojoDummy.trunkMat.emissive.setHex(0x000000);
+          dojoDummy.trunkMat.emissiveIntensity = 0;
+        }
+        if (dojoDummy.counterMode) {
+          if (dojoDummy.telegraphT <= 0) {
+            dojoDummy.strikeCD -= dt;
+            dojoDummy.teleRingMat.opacity = 0;
+            dojoDummy.armPivot.rotation.x *= 0.85;
+            if (dojoDummy.strikeCD <= 0) {
+              dojoDummy.telegraphT = 0.01;
+              dojoDummy.didParryThisSwing = false;
+            }
+          } else {
+            dojoDummy.telegraphT += dt;
+            dojoDummy.teleRingMat.opacity = 0.55 + 0.35 * Math.sin(t * 24);
+            dojoDummy.armPivot.rotation.x = dojoDummy.telegraphT < 0.72 ? -0.95 : 0.75;
+            if (dojoDummy.telegraphT >= 0.96) {
+              dojoDummy.telegraphT = 0; dojoDummy.strikeCD = 2.0; dojoDummy.teleRingMat.opacity = 0;
+            }
+          }
+        } else {
+          dojoDummy.teleRingMat.opacity = 0;
+          dojoDummy.armPivot.rotation.x *= 0.85;
+        }
+      }
+
       // Update 3 Articulated Cute Dragons + Player Pushbox + Threat Radar
       let warnLeft = false, warnRight = false, warnBack = false;
       const camFwd = new THREE.Vector3(); camera.getWorldDirection(camFwd); camFwd.y = 0; camFwd.normalize();
       const camRight = new THREE.Vector3().crossVectors(camFwd, new THREE.Vector3(0, 1, 0)).normalize();
 
       for (const d of dragons) {
+        if (dojoState.active) { d.group.visible = false; continue; }
+        d.group.visible = true;
         if (d.aiState === 'dead') {
           d.aiT += dt; d.root.scale.setScalar(Math.max(0.01, 1.0 - d.aiT * 2.2));
           if (d.aiT >= 0.55) spawnDragonAtAngle(d, Math.random() * Math.PI * 2, 9.6);
@@ -3083,6 +3604,26 @@
         camera.updateProjectionMatrix();
       }
 
+      // Soft-Lock Auto-Camera (Zero-Mouse: right thumb stays on A/B/C!)
+      if (player.softLock && !draggingCam && !rmbDown && !player.autoDemo && bulletTimeStage === 0) {
+        let tgt = dojoState.active ? dojoDummy.pos : null;
+        if (!tgt && dragons.length > 0) {
+          let bestD = 999;
+          for (const d of dragons) {
+            if (d.aiState === 'dead') continue;
+            const dist = d.pos.distanceTo(player.pos);
+            if (dist < bestD) { bestD = dist; tgt = d.pos; }
+          }
+        }
+        if (tgt) {
+          const desiredYaw = Math.atan2(player.pos.x - tgt.x, player.pos.z - tgt.z);
+          let dCam = desiredYaw - camState.yaw;
+          while (dCam > Math.PI) dCam -= Math.PI * 2;
+          while (dCam < -Math.PI) dCam += Math.PI * 2;
+          camState.yaw += dCam * Math.min(1, rawDt * 2.2);
+        }
+      }
+
       const effYaw = camState.yaw + camState.bulletOrbit;
       const effDist = bulletTimeStage === 1 ? camState.dist * 0.78 : camState.dist;
       let cx = player.pos.x + effDist * Math.cos(camState.pitch) * Math.sin(effYaw);
@@ -3091,6 +3632,8 @@
       if (camShake > 0.002) { cx += (Math.random() - 0.5) * camShake; cy += (Math.random() - 0.5) * camShake; camShake *= 0.86; }
       camera.position.set(cx, cy, cz);
       camera.lookAt(player.pos.x, player.pos.y + 0.72, player.pos.z);
+
+      updateGamepadGlowUI();
 
       document.getElementById('hpBar').style.width = `${(player.hp / player.maxHp) * 100}%`;
       document.getElementById('ultBar').style.width = `${player.ultGauge}%`;
