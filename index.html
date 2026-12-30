@@ -32,6 +32,13 @@
     .cinema-bar.bot { bottom: 0; }
     body.bullet-time .cinema-bar { height: 10dvh; }
 
+    #impactFlash {
+      position: fixed; inset: 0; pointer-events: none; z-index: 28;
+      background: radial-gradient(circle at 50% 50%, rgba(254, 249, 195, 0.55), rgba(251, 191, 36, 0.18) 55%, transparent 80%);
+      opacity: 0; transition: opacity 0.08s ease-out;
+    }
+    #impactFlash.on { opacity: 1; }
+
     #threatOverlay { position: fixed; inset: 0; pointer-events: none; z-index: 16; }
     .threat-edge { position: fixed; pointer-events: none; opacity: 0; transition: opacity 0.12s; }
     .threat-edge.left  { left: 0; top: 15%; bottom: 15%; width: 22px; background: linear-gradient(90deg, rgba(239,68,68,0.85), transparent); }
@@ -162,6 +169,7 @@
 </head>
 <body>
   <canvas id="gl"></canvas>
+  <div id="impactFlash"></div>
   <div class="cinema-bar top"></div>
   <div class="cinema-bar bot"></div>
 
@@ -581,6 +589,126 @@
       m.add(core); m.visible = false; scene.add(m);
       return { mesh: m, vel: new THREE.Vector3(), life: 0 };
     });
+    const dustPool = Array.from({ length: 16 }, () => {
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(0.13, 6, 5),
+        new THREE.MeshBasicMaterial({ color: 0xdbeafe, transparent: true, opacity: 0, depthWrite: false })
+      );
+      m.visible = false; scene.add(m);
+      return { mesh: m, vel: new THREE.Vector3(), life: 0, maxLife: 0.42 };
+    });
+    const ringPool = Array.from({ length: 5 }, () => {
+      const m = new THREE.Mesh(
+        new THREE.RingGeometry(0.35, 0.55, 28),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      m.rotation.x = -Math.PI / 2; m.position.y = 0.04; m.visible = false; scene.add(m);
+      return { mesh: m, life: 0, maxLife: 0.45, maxScale: 4.0 };
+    });
+
+    function spawnDust(x, z, count = 3) {
+      let n = 0;
+      for (const d of dustPool) {
+        if (d.life <= 0 && n < count) {
+          d.mesh.position.set(x + (Math.random() - 0.5) * 0.4, 0.08, z + (Math.random() - 0.5) * 0.4);
+          d.vel.set((Math.random() - 0.5) * 1.4, 0.8 + Math.random() * 0.9, (Math.random() - 0.5) * 1.4);
+          d.mesh.scale.setScalar(0.6 + Math.random() * 0.5);
+          d.mesh.visible = true; d.life = d.maxLife; n++;
+        }
+      }
+    }
+    function spawnShockwaveRing(x, z, colorHex = 0xfde047, maxScale = 4.2) {
+      const slot = ringPool.find(r => r.life <= 0) || ringPool[0];
+      slot.mesh.position.set(x, 0.05, z);
+      slot.mesh.material.color.setHex(colorHex);
+      slot.mesh.scale.setScalar(0.4);
+      slot.maxScale = maxScale;
+      slot.mesh.visible = true; slot.life = slot.maxLife;
+    }
+
+    // Round 1: Soft Radial Blob Shadow Texture (zero ShadowMap GPU cost!)
+    function createBlobShadowTex() {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+      const g = c.getContext('2d');
+      const gr = g.createRadialGradient(32, 32, 4, 32, 32, 30);
+      gr.addColorStop(0, 'rgba(6, 10, 18, 0.62)');
+      gr.addColorStop(0.6, 'rgba(6, 10, 18, 0.28)');
+      gr.addColorStop(1, 'rgba(6, 10, 18, 0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+      const t = new THREE.CanvasTexture(c); return t;
+    }
+    const blobShadowTex = createBlobShadowTex();
+    const playerShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.15, 1.15),
+      new THREE.MeshBasicMaterial({ map: blobShadowTex, transparent: true, opacity: 0.85, depthWrite: false })
+    );
+    playerShadow.rotation.x = -Math.PI / 2; playerShadow.position.y = 0.015;
+    scene.add(playerShadow);
+
+    // Round 2: Pre-allocated Floating Damage / CRIT / PARRY Sprite Pool (10 slots, zero GC)
+    const dmgPool = Array.from({ length: 10 }, () => {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 96;
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
+      sp.scale.set(1.6, 0.6, 1); sp.visible = false; scene.add(sp);
+      return { sprite: sp, canvas: c, ctx: c.getContext('2d'), tex, life: 0, maxLife: 0.85, vy: 1.5 };
+    });
+    function spawnFloatingText(x, y, z, text, color = '#fef08a', scaleMul = 1.0) {
+      const slot = dmgPool.find(d => d.life <= 0) || dmgPool[0];
+      const g = slot.ctx; g.clearRect(0, 0, 256, 96);
+      g.font = 'bold 42px "Microsoft JhengHei", system-ui, sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.lineWidth = 7; g.strokeStyle = 'rgba(10, 14, 24, 0.92)';
+      g.strokeText(text, 128, 48);
+      g.fillStyle = color;
+      g.fillText(text, 128, 48);
+      slot.tex.needsUpdate = true;
+      slot.sprite.position.set(x + (Math.random() - 0.5) * 0.35, y, z + (Math.random() - 0.5) * 0.35);
+      slot.sprite.scale.set(1.65 * scaleMul, 0.62 * scaleMul, 1);
+      slot.sprite.material.opacity = 1.0;
+      slot.sprite.visible = true; slot.life = slot.maxLife;
+    }
+    let flashTimer = 0;
+    function triggerImpactFlash() {
+      const el = document.getElementById('impactFlash');
+      el.classList.add('on'); flashTimer = 0.09;
+    }
+
+    // Round 3: 3D Spirit White Wolf Companion「小白」(Summoned by Waist Bronze Bell!)
+    const xiaobai = (() => {
+      const root = new THREE.Group(); root.visible = false;
+      const furMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55, emissive: 0x1e293b });
+      const goldMatW = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.5, roughness: 0.3, emissive: 0x451a03 });
+      const eyeMatW = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.44, 6, 10), furMat);
+      body.rotation.x = Math.PI / 2; body.position.set(0, 0.42, 0);
+      const head = new THREE.Group(); head.position.set(0, 0.58, 0.36);
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 8), furMat);
+      const snout = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.22, 8), furMat);
+      snout.rotation.x = Math.PI / 2; snout.position.set(0, -0.04, 0.20);
+      for (const sx of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 6), furMat);
+        ear.position.set(sx * 0.12, 0.18, -0.02); ear.rotation.z = -sx * 0.22;
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.16, 6), goldMatW);
+        horn.position.set(sx * 0.07, 0.22, 0.05); horn.rotation.x = -0.25;
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), eyeMatW);
+        eye.position.set(sx * 0.09, 0.03, 0.16);
+        head.add(ear, horn, eye);
+      }
+      head.add(skull, snout);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.46, 8), furMat);
+      tail.rotation.x = -Math.PI * 0.35; tail.position.set(0, 0.52, -0.44);
+      const legs = [];
+      for (const [lx, lz] of [[-0.14, 0.20], [0.14, 0.20], [-0.14, -0.20], [0.14, -0.20]]) {
+        const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.22, 4, 6), furMat);
+        leg.position.set(lx, 0.18, lz); root.add(leg); legs.push(leg);
+      }
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), new THREE.MeshBasicMaterial({ map: blobShadowTex, transparent: true, opacity: 0.72, depthWrite: false }));
+      sh.rotation.x = -Math.PI / 2; sh.position.y = 0.015;
+      root.add(body, head, tail, sh);
+      scene.add(root);
+      return { root, head, tail, legs, pos: new THREE.Vector3(), yaw: 0, timer: 0, atkCD: 0, targetIdx: 0 };
+    })();
 
     function spawnFireball(x, y, z, vx, vy, vz) {
       const slot = fireballPool.find(f => f.life <= 0) || fireballPool[0];
@@ -636,6 +764,9 @@
       bindDir: {},
       armatureWorldQ: new THREE.Quaternion(),
       armLen: { lu: 0.24, lf: 0.24, ru: 0.24, rf: 0.24 },
+      wPosCurr: new THREE.Vector3(-0.26, 0.04, -0.06),
+      wQuatCurr: new THREE.Quaternion(),
+      hairSpringY: 0, hairSpringVel: 0, dustCD: 0,
       hair: null,
       sword: buildSculpted3DGreatsword(),
       bellPivot: new THREE.Group(),
@@ -759,7 +890,20 @@
       fill.position.z = 0.005;
       hpBarGrp.add(bg, fill);
 
-      return { extrasGrp, stars, hpBarGrp, hpFill: fill };
+      // Round 1 & 4: Dragon Blob Shadow + Telegraph Danger Ring
+      const shadowMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.75, 1.75),
+        new THREE.MeshBasicMaterial({ map: blobShadowTex, transparent: true, opacity: 0.78, depthWrite: false })
+      );
+      shadowMesh.rotation.x = -Math.PI / 2; shadowMesh.position.y = 0.015;
+
+      const dangerRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.95, 1.15, 28),
+        new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+      );
+      dangerRing.rotation.x = -Math.PI / 2; dangerRing.position.y = 0.03; dangerRing.visible = false;
+
+      return { extrasGrp, stars, hpBarGrp, hpFill: fill, shadowMesh, dangerRing };
     }
 
     function spawnDragonAtAngle(d, ang, radius = 8.4) {
@@ -863,12 +1007,13 @@
         } else {
           root.add(ui.extrasGrp);
         }
-        root.add(ui.hpBarGrp);
+        root.add(ui.hpBarGrp, ui.shadowMesh, ui.dangerRing);
         scene.add(root);
 
         const dObj = {
           id: idx, name: cfg.name, root, model: clone, bones: dBones, rest: dRest, mats,
           extrasGrp: ui.extrasGrp, stars: ui.stars, hpBarGrp: ui.hpBarGrp, hpFill: ui.hpFill,
+          shadowMesh: ui.shadowMesh, dangerRing: ui.dangerRing,
           pos: new THREE.Vector3(), yaw: 0, hp: 100, maxHp: 100,
           mass: 5.0, pushR: 0.80, hurtR: 0.95,
           aiState: 'chase', aiT: 0, attackCooldown: 0.9 + idx * 0.6,
@@ -891,18 +1036,18 @@
     }
 
     const MOVE_META = {
-      evade:       { label: '① 閃躲 (i-Frame)', dur: 0.30, active: [0, 0], dmg: 0, kb: 0 },
-      roll:        { label: '② 翻滾 (空中前滾翻)', dur: 0.48, active: [0, 0], dmg: 0, kb: 0 },
-      guard:       { label: '④ 格擋 (橫劍防禦)', dur: 0.42, active: [0, 0], dmg: 0, kb: 0 },
-      parry:       { label: '③ 精準招架！', dur: 0.36, active: [0, 0], dmg: 0, kb: 0 },
-      counter:     { label: '⑤ 招架反擊斬！', dur: 0.44, active: [0.10, 0.28], dmg: 48, kb: 9.5, hitstop: 0.09 },
-      light:       { label: '⑥ 巨劍小招', dur: 0.38, active: [0.10, 0.24], dmg: 22, kb: 4.5, hitstop: 0.055 },
-      comboA:      { label: '⑧ 組合技 A・斜劈', dur: 0.34, active: [0.09, 0.22], dmg: 22, kb: 4.0, hitstop: 0.05 },
-      comboB:      { label: '⑧ 組合技 B・橫掃', dur: 0.38, active: [0.10, 0.25], dmg: 28, kb: 5.5, hitstop: 0.065 },
-      comboC:      { label: '⑧ 組合技 C・重砸', dur: 0.48, active: [0.13, 0.30], dmg: 42, kb: 8.5, hitstop: 0.09 },
-      chargeLight: { label: '⑦ 聚氣小招・蓄力重劈', dur: 0.54, active: [0.12, 0.32], dmg: 52, kb: 9.5, hitstop: 0.095 },
-      chargeUlt:   { label: '⑨ 聚氣大招・武當真蓄力（子彈時間）', dur: 1.55, active: [0.95, 1.18], dmg: 95, kb: 14.0, hitstop: 0.12 },
-      comboUlt:    { label: '⑩ 連段 ABC 大招・斷空斬（子彈時間）', dur: 1.45, active: [0.85, 1.10], dmg: 110, kb: 15.0, hitstop: 0.13 },
+      evade:       { label: '① 鐵山靠・肩撞 (Tackle)', dur: 0.34, active: [0, 0], dmg: 0, kb: 0, lunge: 6.5 },
+      roll:        { label: '② 翻滾 (空中前滾翻)', dur: 0.48, active: [0, 0], dmg: 0, kb: 0, lunge: 0 },
+      guard:       { label: '④ 巨劍格擋 (Guard)', dur: 0.44, active: [0, 0], dmg: 0, kb: 0, lunge: 0 },
+      parry:       { label: '③ 精準招架！', dur: 0.36, active: [0, 0], dmg: 0, kb: 0, lunge: 0 },
+      counter:     { label: '⑤ 上撈斬・反擊 (Rising Slash)', dur: 0.48, active: [0.11, 0.30], dmg: 48, kb: 9.5, hitstop: 0.09, lunge: 4.5 },
+      light:       { label: '⑥ 橫拍・斜切 (Side Blow)', dur: 0.40, active: [0.10, 0.25], dmg: 22, kb: 4.5, hitstop: 0.055, lunge: 2.2 },
+      comboA:      { label: '⑧A 縱斬 (Overhead Slash)', dur: 0.44, active: [0.12, 0.28], dmg: 28, kb: 5.0, hitstop: 0.06, lunge: 3.0 },
+      comboB:      { label: '⑧B 橫掃斬 (Wide Slash)', dur: 0.46, active: [0.12, 0.29], dmg: 32, kb: 6.0, hitstop: 0.07, lunge: 3.6 },
+      comboC:      { label: '⑧C 強蓄力斬 (Strong Charged)', dur: 0.56, active: [0.16, 0.36], dmg: 52, kb: 9.5, hitstop: 0.095, lunge: 5.2 },
+      chargeLight: { label: '⑦ 聚氣強蓄力斬 (Strong Charged)', dur: 0.58, active: [0.16, 0.36], dmg: 60, kb: 10.5, hitstop: 0.10, lunge: 6.0 },
+      chargeUlt:   { label: '⑨ 真蓄力斬 (True Charged Slash)', dur: 1.60, active: [0.95, 1.22], dmg: 105, kb: 14.5, hitstop: 0.12, lunge: 5.0 },
+      comboUlt:    { label: '⑩ 連段・真蓄力斬 (TCS Finisher)', dur: 1.50, active: [0.85, 1.15], dmg: 120, kb: 15.5, hitstop: 0.13, lunge: 5.4 },
     };
 
     function faceNearestDragon() {
@@ -938,8 +1083,13 @@
 
     function triggerBell() {
       SFX.unlock(); SFX.bell(); player.bellSwing = 1.0;
-      showCallout('🔔 搖動小銅鈴・召喚小白預備！');
-      spawnSparks(player.pos.x, 0.85, player.pos.z, 0xfde047, 10);
+      showCallout('🔔 小銅鈴響起！靈獸「小白」破空助戰！');
+      spawnSparks(player.pos.x, 0.85, player.pos.z, 0xfde047, 14);
+      spawnShockwaveRing(player.pos.x, player.pos.z, 0xfde047, 3.6);
+      xiaobai.pos.set(player.pos.x + Math.cos(player.yaw) * 1.1, 0, player.pos.z - Math.sin(player.yaw) * 1.1);
+      xiaobai.timer = 8.5;
+      xiaobai.atkCD = 0.25;
+      xiaobai.root.visible = true;
     }
 
     // =========================================================================
@@ -966,12 +1116,15 @@
     }
 
     function triggerGuardOrParry() {
-      const parryHit = dragons.some(d => d.aiState === 'telegraph' && d.aiT > 0.30 && d.pos.distanceTo(player.pos) < 3.6);
+      const parryHit = dragons.some(d => (d.aiState === 'telegraph' || d.aiState === 'fireWindup') && d.aiT > 0.25 && d.pos.distanceTo(player.pos) < 4.2);
       if (parryHit) {
         SFX.parry(); player.parries++; player.counterWindow = 0.85;
         player.ultGauge = Math.min(100, player.ultGauge + 25);
         timeScale = 0.28; setTimeout(() => { if (bulletTimeStage === 0) timeScale = 1.0; }, 160);
         spawnSparks(player.pos.x, 0.9, player.pos.z, 0xfef08a, 14);
+        spawnShockwaveRing(player.pos.x, player.pos.z, 0x60a5fa, 3.2);
+        spawnFloatingText(player.pos.x, 1.55, player.pos.z, 'PARRY!', '#60a5fa', 1.15);
+        triggerImpactFlash();
         startMove('parry');
       } else {
         startMove('guard');
@@ -1138,16 +1291,26 @@
       if (!player.onGround && s !== 'chargeUlt' && s !== 'comboUlt') {
         torX = 0.22; hipDrop = -0.06;
         lT = [-0.85, 0, 0]; lS = [1.25, 0, 0]; rT = [-0.65, 0, 0]; rS = [1.15, 0, 0];
-        wPos = [-0.20, 0.34, 0.14]; wRot = [-0.75, 0.15, 0.28];
+        wPos = [-0.26, 0.08, -0.06]; wRot = [2.25, 0.15, 0.24];
         freeLeftTarget = [0.36, 0.88, 0.22];
       } else if (s === 'idle') {
-        // Iconic Monster Hunter over-right-shoulder carry (blade resting high in air, NEVER dragging!)
-        const br = Math.sin(t * 3.0) * 0.035;
-        hipDrop = Math.sin(t * 3.0) * 0.015;
-        torX = 0.05 + br; hedY = Math.sin(t * 1.1) * 0.12;
-        lT = [-0.08, 0, -0.06]; lS = [0.16, 0, 0]; rT = [0.08, 0, 0.06]; rS = [0.14, 0, 0];
-        wPos = [-0.20, 0.34 + br * 0.2, 0.16]; wRot = [-0.82, 0.12, 0.28];
-        twoHanded = true;
+        // Authentic Monster Hunter Drawn Idle: heavy blade tip angled down toward ground + living weight shift!
+        const sw = Math.sin(t * 1.9);
+        const br = Math.sin(t * 2.8) * 0.03;
+        hipDrop = -0.035 + Math.abs(sw) * 0.015;
+        pelZ = sw * 0.04; pelY = sw * 0.06;
+        torX = 0.12 + br; torY = -sw * 0.05;
+        // Track nearest dragon gently with head
+        if (dragons.length > 0) {
+          let nr = dragons[0];
+          for (const d of dragons) if (d.pos.distanceTo(player.pos) < nr.pos.distanceTo(player.pos)) nr = d;
+          const ang = Math.atan2(nr.pos.x - player.pos.x, nr.pos.z - player.pos.z) - player.yaw;
+          hedY = Math.max(-0.45, Math.min(0.45, Math.sin(ang) * 0.45));
+        }
+        lT = [-0.14 + sw * 0.05, 0, -0.07]; lS = [0.24, 0, 0];
+        rT = [0.10 - sw * 0.05, 0, 0.07];  rS = [0.20, 0, 0];
+        wPos = [-0.27, 0.02 + br * 0.15, -0.08]; wRot = [2.42, 0.15, 0.22];
+        freeLeftTarget = [0.32, 0.56 + br * 0.15, 0.16];
       } else if (s === 'move') {
         const rb = player.runBlend;
         const spd = 0.55 + rb * 0.45;
@@ -1157,149 +1320,125 @@
 
         pelZ = st * 0.055 * spd + player.turnLean * 0.35;
         pelY = -st * 0.11 * spd;
-        torX = 0.10 + rb * 0.26;
+        torX = 0.14 + rb * 0.26;
         torY = st * 0.22 * spd;
         torZ = player.turnLean;
-        hipDrop = -Math.abs(Math.cos(player.walkPhase)) * (0.025 + rb * 0.045) - rb * 0.035;
+        hipDrop = -Math.abs(Math.cos(player.walkPhase)) * (0.025 + rb * 0.045) - rb * 0.04;
         liftY = Math.abs(st) * (0.035 + rb * 0.055);
 
-        // Smooth raised-cosine gait curve (zero kinked knee snap!)
         lT = [-st * amp, 0, 0];
         lS = [0.14 + 0.5 * (1.0 + Math.sin(player.walkPhase - 0.85)) * kneeAmp, 0, 0];
         rT = [st * amp, 0, 0];
         rS = [0.14 + 0.5 * (1.0 - Math.sin(player.walkPhase - 0.85)) * kneeAmp, 0, 0];
 
-        // Carried solidly over right shoulder while left arm pumps smoothly!
-        wPos = [-0.20, 0.32 + Math.abs(st) * 0.025, 0.15]; wRot = [-0.90 + st * 0.07, 0.10, 0.32];
+        // Authentic heavy greatsword trailing low behind right side, tip near ground!
+        wPos = [-0.28, 0.01 + Math.abs(st) * 0.025, -0.10]; wRot = [2.48 + st * 0.09, 0.12, 0.25];
         freeLeftTarget = [0.34, 0.72 + st * 0.11, 0.10 - st * 0.28 * spd];
       } else if (s === 'evade') {
-        torX = 0.28; hipDrop = -0.10;
-        lT = [-0.60, 0, -0.18]; lS = [0.95, 0, 0]; rT = [0.35, 0, 0.18]; rS = [0.65, 0, 0];
-        wPos = [-0.24, 0.28, 0.06]; wRot = [-1.05, 0.15, 0.35];
-        freeLeftTarget = [0.36, 0.70, -0.15];
+        // Authentic Monster Hunter Tackle (Shoulder Bash): drop blade low, hunch shoulder forward!
+        torX = 0.38; torY = -0.35; hipDrop = -0.14;
+        lT = [-0.65, 0, -0.16]; lS = [0.95, 0, 0]; rT = [0.40, 0, 0.16]; rS = [0.65, 0, 0];
+        wPos = [-0.30, -0.02, -0.14]; wRot = [2.52, 0.15, 0.30];
+        freeLeftTarget = [0.22, 0.68, 0.30];
       } else if (s === 'roll') {
-        // True Tucked Somersault centered at waist (y=0.62m)
         torX = 0.58; hedX = 0.35; hipDrop = -0.05;
         lT = [-1.28, 0, 0]; lS = [1.65, 0, 0]; rT = [-1.28, 0, 0]; rS = [1.65, 0, 0];
         rollSpinX = p * Math.PI * 2;
         liftY = Math.sin(p * Math.PI) * 0.28;
-        wPos = [-0.24, 0.28, 0.06]; wRot = [-1.05, 0.15, 0.35];
+        wPos = [-0.26, 0.06, -0.06]; wRot = [2.25, 0.15, 0.30];
         freeLeftTarget = [0.24, 0.68, 0.25];
       } else if (s === 'guard' || s === 'parry') {
-        hipDrop = -0.08; torX = -0.06; torY = -0.22;
-        lT = [-0.45, 0, -0.12]; lS = [0.70, 0, 0]; rT = [0.28, 0, 0.12]; rS = [0.50, 0, 0];
-        // Iconic Monster Hunter broadside shield stance in front of chest!
-        wPos = [-0.14, 0.26, 0.36]; wRot = [0.06, 0.15, 0.52];
+        hipDrop = -0.10; torX = -0.06; torY = -0.22;
+        lT = [-0.48, 0, -0.12]; lS = [0.75, 0, 0]; rT = [0.28, 0, 0.12]; rS = [0.50, 0, 0];
+        // Monster Hunter Guard: broad flat blade upright directly in front of face & torso!
+        wPos = [-0.12, 0.20, 0.38]; wRot = [0.06, 0.12, 0.42];
         twoHanded = true;
       } else if (s === 'chargeHold') {
         const vib = Math.sin(t * 36) * 0.03;
-        hipDrop = -0.13; torX = -0.24 + vib; pelX = 0.10;
-        lT = [-0.62, 0, -0.15]; lS = [0.95, 0, 0]; rT = [0.24, 0, 0.15]; rS = [0.60, 0, 0];
-        // Two-handed high charge behind right shoulder
-        wPos = [-0.18, 0.42, -0.02]; wRot = [-1.42, 0.10, 0.24];
+        hipDrop = -0.16; torX = -0.28 + vib; pelX = 0.10;
+        lT = [-0.65, 0, -0.15]; lS = [1.00, 0, 0]; rT = [0.26, 0, 0.15]; rS = [0.62, 0, 0];
+        // Deep low rear charge behind right shoulder/hip!
+        wPos = [-0.20, 0.30, -0.14]; wRot = [-1.62, 0.12, 0.28];
         twoHanded = true;
       } else if (s === 'light') {
-        // ⑥ 小招・斜切: Fast upper-right to lower-left 45° diagonal slice
-        const k = evalSlashCurve(p);
-        hipDrop = -0.07 * Math.max(0, k);
-        torX = -0.14 + k * 0.42;
-        torY = -0.45 + k * 0.95;
-        lT = [-0.42 * Math.max(0, k), 0, -0.08]; lS = [0.55 * Math.max(0, k), 0, 0];
-        rT = [0.28 * Math.max(0, k), 0, 0.08];  rS = [0.35 * Math.max(0, k), 0, 0];
-        wPos = [0.16 - k * 0.28, 0.36 - k * 0.16, 0.28 + k * 0.10];
-        wRot = [-1.15 + k * 2.15, -0.25 + k * 0.55, 0.72 - k * 1.25];
-        twoHanded = true;
-        ribbonMat.color.setHex(0x7dd3fc);
-      } else if (s === 'comboA') {
-        // ⑧A・上段直砍: Pure centerline overhead vertical chop
+        // ⑥ Side Blow: diagonal whip from right side across body
         const k = evalSlashCurve(p);
         hipDrop = -0.09 * Math.max(0, k);
-        torX = -0.26 + k * 0.62;
-        torY = 0.05;
-        lT = [-0.52 * Math.max(0, k), 0, 0]; lS = [0.64 * Math.max(0, k), 0, 0];
-        rT = [0.34 * Math.max(0, k), 0, 0];  rS = [0.42 * Math.max(0, k), 0, 0];
-        wPos = [0.0, 0.40 - k * 0.20, 0.22 + k * 0.18];
-        wRot = [-1.48 + k * 2.52, 0.0, 0.0];
-        twoHanded = true;
-        ribbonMat.color.setHex(0xfde047);
+        torX = -0.12 + k * 0.42; torY = -0.50 + k * 1.05;
+        lT = [-0.44 * Math.max(0, k), 0, -0.08]; lS = [0.58 * Math.max(0, k), 0, 0];
+        rT = [0.28 * Math.max(0, k), 0, 0.08];  rS = [0.38 * Math.max(0, k), 0, 0];
+        wPos = [0.16 - k * 0.30, 0.32 - k * 0.14, 0.28 + k * 0.10];
+        wRot = [-1.10 + k * 2.25, -0.25 + k * 0.55, 0.72 - k * 1.25];
+        twoHanded = true; ribbonMat.color.setHex(0x7dd3fc);
+      } else if (s === 'comboA') {
+        // ⑧A Overhead Slash: hoist from ground -> high vertical chop -> weighty recovery
+        const k = evalSlashCurve(p);
+        hipDrop = -0.11 * Math.max(0, k);
+        torX = -0.28 + k * 0.68; torY = 0.05;
+        lT = [-0.55 * Math.max(0, k), 0, 0]; lS = [0.68 * Math.max(0, k), 0, 0];
+        rT = [0.36 * Math.max(0, k), 0, 0];  rS = [0.44 * Math.max(0, k), 0, 0];
+        wPos = [0.0, 0.42 - k * 0.24, 0.18 + k * 0.22];
+        wRot = [-1.52 + k * 2.75, 0.0, 0.0];
+        twoHanded = true; ribbonMat.color.setHex(0xfde047);
       } else if (s === 'comboB') {
-        // ⑧B・橫向大揮擊: Wide 210° horizontal chest-height sweep
+        // ⑧B Wide Slash: broad 195° horizontal sweep from low right
         const k = evalSlashCurve(p);
-        hipDrop = -0.10;
-        torX = 0.22;
-        torY = -1.18 + k * 2.25;
-        lT = [-0.40, 0, -0.16]; lS = [0.62, 0, 0]; rT = [0.30, 0, 0.16]; rS = [0.50, 0, 0];
-        wPos = [0.0, 0.24, 0.36];
-        wRot = [1.32, -1.35 + k * 2.65, 0.12];
-        twoHanded = true;
-        ribbonMat.color.setHex(0xfbbf24);
-      } else if (s === 'comboC') {
-        // ⑧C・跨步重砍擊: Reverse upper-left to lower-right heavy cleave with deep lunge
+        hipDrop = -0.11; torX = 0.24; torY = -1.22 + k * 2.35;
+        lT = [-0.42, 0, -0.16]; lS = [0.64, 0, 0]; rT = [0.32, 0, 0.16]; rS = [0.52, 0, 0];
+        wPos = [0.0, 0.22, 0.36];
+        wRot = [1.34, -1.40 + k * 2.75, 0.10];
+        twoHanded = true; ribbonMat.color.setHex(0xfbbf24);
+      } else if (s === 'comboC' || s === 'chargeLight') {
+        // Strong Charged Slash: loop behind back -> fierce lunging diagonal-vertical smash!
         const k = evalSlashCurve(p);
-        hipDrop = -0.15 * Math.max(0, k);
-        torX = -0.32 + k * 0.78;
-        torY = 0.52 - k * 1.05;
-        lT = [0.35 * Math.max(0, k), 0, -0.10]; lS = [0.48 * Math.max(0, k), 0, 0];
-        rT = [-0.62 * Math.max(0, k), 0, 0.10]; rS = [0.78 * Math.max(0, k), 0, 0];
-        wPos = [-0.18 + k * 0.32, 0.40 - k * 0.22, 0.24 + k * 0.18];
-        wRot = [-1.45 + k * 2.55, 0.25 - k * 0.50, -0.68 + k * 1.25];
-        twoHanded = true;
-        ribbonMat.color.setHex(0xfb923c);
-      } else if (s === 'chargeLight') {
-        // ⑦ 聚氣重砍: Dramatic deep rear wind-up -> full-body overhead smash
-        const k = evalSlashCurve(p);
-        hipDrop = p < 0.24 ? -0.16 : -0.18 * Math.max(0, k);
-        torX = -0.38 + k * 0.92;
-        torY = 0.15 - k * 0.20;
-        lT = [-0.65 * Math.max(0, k), 0, -0.12]; lS = [0.85 * Math.max(0, k), 0, 0];
-        rT = [0.38 * Math.max(0, k), 0, 0.12];  rS = [0.50 * Math.max(0, k), 0, 0];
-        wPos = [-0.08 + k * 0.08, 0.44 - k * 0.24, 0.14 + k * 0.26];
-        wRot = [-1.58 + k * 2.75, 0.0, 0.08];
-        twoHanded = true;
-        ribbonMat.color.setHex(0xf87171);
+        const isHeavy = s === 'chargeLight';
+        hipDrop = -0.16 * Math.max(0, k);
+        torX = -0.36 + k * 0.88; torY = 0.48 - k * 0.96;
+        lT = [0.32 * Math.max(0, k), 0, -0.10]; lS = [0.46 * Math.max(0, k), 0, 0];
+        rT = [-0.64 * Math.max(0, k), 0, 0.10]; rS = [0.80 * Math.max(0, k), 0, 0];
+        wPos = [-0.14 + k * 0.22, 0.42 - k * 0.24, 0.16 + k * 0.24];
+        wRot = [-1.58 + k * 2.82, 0.20 - k * 0.40, isHeavy ? 0.08 : (-0.60 + k * 1.15)];
+        twoHanded = true; ribbonMat.color.setHex(isHeavy ? 0xf87171 : 0xfb923c);
       } else if (s === 'counter') {
-        // ⑤ 反擊・下段上挑斬: Low-to-high rising uppercut cleave lifting body!
+        // ⑤ Rising Slash: dip blade tip near ground -> scoop violently upward over head!
         const k = evalSlashCurve(p);
-        hipDrop = -0.12 * (1 - Math.max(0, k));
-        liftY = Math.max(0, k) * 0.14;
-        torX = 0.34 - k * 0.68;
-        torY = -0.45 + k * 0.85;
-        lT = [-0.50 * Math.max(0, k), 0, 0]; lS = [0.75 * Math.max(0, k), 0, 0];
-        rT = [0.20, 0, 0]; rS = [0.35, 0, 0];
-        wPos = [0.06, 0.18 + k * 0.26, 0.32];
-        wRot = [1.18 - k * 2.48, -0.18, -0.32];
-        twoHanded = true;
-        ribbonMat.color.setHex(0xfef08a);
+        hipDrop = -0.14 * (1 - Math.max(0, k));
+        liftY = Math.max(0, k) * 0.15;
+        torX = 0.38 - k * 0.72; torY = -0.45 + k * 0.85;
+        lT = [-0.52 * Math.max(0, k), 0, 0]; lS = [0.78 * Math.max(0, k), 0, 0];
+        rT = [0.22, 0, 0]; rS = [0.38, 0, 0];
+        wPos = [0.06, 0.08 + k * 0.38, 0.32];
+        wRot = [2.25 - k * 3.55, -0.18, -0.25];
+        twoHanded = true; ribbonMat.color.setHex(0xfef08a);
       } else if (s === 'chargeUlt' || s === 'comboUlt') {
+        // True Charged Slash (TCS): Hit 1 Feint Backhand -> 360° Centrifugal Somersault -> Hit 2 Apocalyptic Slam!
         ribbonMat.color.setHex(0xfde047);
-        if (p < 0.38) {
-          // Phase 1: 360° Centrifugal Spin-Up Momentum while leaping!
-          const u = p / 0.38;
-          liftY = Math.sin(u * Math.PI * 0.5) * 1.15;
-          pelY = u * Math.PI * 2.0; // 360° spin around body!
-          torX = -0.15; hipDrop = -0.05;
-          lT = [-0.65, 0, -0.10]; lS = [0.95, 0, 0]; rT = [-0.55, 0, 0.10]; rS = [0.85, 0, 0];
-          wPos = [0.06, 0.24 + u * 0.20, 0.30 - u * 0.12];
-          wRot = [1.20 - u * 2.65, 0, 0.40 * (1 - u)];
+        if (p < 0.24) {
+          // Hit 1: Feint sweeping backhand slash
+          const u = p / 0.24;
+          hipDrop = -0.10; torX = 0.18; torY = -0.8 + u * 1.6;
+          lT = [-0.40, 0, -0.12]; lS = [0.60, 0, 0]; rT = [0.25, 0, 0.12]; rS = [0.45, 0, 0];
+          wPos = [0.0, 0.22, 0.36]; wRot = [1.32, -1.1 + u * 2.2, 0.15];
           twoHanded = true;
         } else if (p < 0.62) {
-          // Phase 2: Apex Bullet-Time Hoist (sword raised high overhead!)
-          const u = (p - 0.38) / 0.24;
-          liftY = 1.15 + Math.sin(u * Math.PI) * 0.12;
-          torX = -0.34; hipDrop = -0.04;
-          lT = [-0.75, 0, 0]; lS = [1.15, 0, 0]; rT = [-0.55, 0, 0]; rS = [0.95, 0, 0];
-          wPos = [0.0, 0.48, 0.10]; wRot = [-1.52, 0, 0];
+          // 360° Centrifugal Spin-Up Somersault in Bullet Time!
+          const u = (p - 0.24) / 0.38;
+          liftY = Math.sin(u * Math.PI * 0.85) * 1.25;
+          pelY = u * Math.PI * 2.0;
+          torX = -0.26; hipDrop = -0.05;
+          lT = [-0.72, 0, -0.10]; lS = [1.05, 0, 0]; rT = [-0.58, 0, 0.10]; rS = [0.92, 0, 0];
+          wPos = [0.0, 0.46, 0.12]; wRot = [-1.52, 0, 0];
           twoHanded = true;
         } else {
-          // Phase 3: Explosive Centrifugal Downward Slam!
+          // Hit 2: Apocalyptic Full-Weight Vertical Slam!
           const sp = Math.min(1, (p - 0.62) / 0.18);
           const slamK = evalSlashCurve(0.24 + sp * 0.40);
-          liftY = Math.max(0, 1.15 * (1 - sp * 1.35));
-          hipDrop = -0.16 * Math.min(1, sp * 1.2);
-          torX = -0.34 + sp * 0.88;
+          liftY = Math.max(0, 1.10 * (1 - sp * 1.35));
+          hipDrop = -0.18 * Math.min(1, sp * 1.2);
+          torX = -0.34 + sp * 0.90;
           lT = [-0.65, 0, 0]; lS = [0.95, 0, 0]; rT = [0.35, 0, 0]; rS = [0.55, 0, 0];
-          wPos = [0.0, 0.44 - Math.max(0, slamK) * 0.22, 0.14 + Math.max(0, slamK) * 0.24];
-          wRot = [-1.52 + Math.max(0, slamK) * 2.78, 0, 0];
+          wPos = [0.0, 0.44 - Math.max(0, slamK) * 0.24, 0.14 + Math.max(0, slamK) * 0.26];
+          wRot = [-1.52 + Math.max(0, slamK) * 2.80, 0, 0];
           twoHanded = true;
         }
       }
@@ -1314,8 +1453,8 @@
       player.rollPivot.position.y = 0.62 + liftY;
       player.rollPivot.rotation.set(rollSpinX, 0, 0);
 
-      // 1. Pose Spine & Legs in Character Space
-      const blend = 0.52;
+      // 1. Pose Spine & Legs in Character Space (adaptive blend: organic for idle/walk, crisp for active attacks)
+      const blend = (s === 'idle' || s === 'move') ? 0.26 : 0.66;
       if (player.restPos.pelvis) b.pelvis.position.y = player.restPos.pelvis.y + hipDrop;
 
       _eul.set(pelX, pelY, pelZ, 'YXZ');
@@ -1349,14 +1488,28 @@
       const qRSWorld = qRTCum.clone().multiply(new THREE.Quaternion().setFromEuler(_eul)).multiply(bq.rightShin);
       setBoneWorldQ(b.rightShin, qRTWorld, qRSWorld, blend);
 
-      // 2. Position Weapon Mount relative to live Torso in nRoot space
+      // 2. Position Weapon Mount relative to live Torso with weighty spring-lerp
       nRoot.updateMatrixWorld(true);
       const torsoInRoot = b.torso.getWorldPosition(_wPosTmp);
       nRoot.worldToLocal(torsoInRoot);
       const wOff = new THREE.Vector3(...wPos).applyQuaternion(qTorCum);
-      player.weaponMount.position.copy(torsoInRoot).add(wOff);
+      const targetWPos = torsoInRoot.clone().add(wOff);
       _eul.set(...wRot, 'YXZ');
-      player.weaponMount.quaternion.copy(qTorCum).multiply(new THREE.Quaternion().setFromEuler(_eul));
+      const targetWQuat = qTorCum.clone().multiply(new THREE.Quaternion().setFromEuler(_eul));
+      const wAlpha = (s === 'idle' || s === 'move') ? 0.26 : 0.62;
+      player.wPosCurr.lerp(targetWPos, wAlpha);
+      player.wQuatCurr.slerp(targetWQuat, wAlpha);
+      player.weaponMount.position.copy(player.wPosCurr);
+      player.weaponMount.quaternion.copy(player.wQuatCurr);
+
+      // Hair secondary spring bounce
+      if (player.hair) {
+        const targetHairY = -liftY * 0.08 - hipDrop * 0.22;
+        player.hairSpringVel += (targetHairY - player.hairSpringY) * 0.35;
+        player.hairSpringVel *= 0.72;
+        player.hairSpringY += player.hairSpringVel;
+        player.hair.position.y = -1.15 + Math.max(-0.04, Math.min(0.04, player.hairSpringY));
+      }
 
       // 3. Solve Exact Analytical 2-Bone IK so Hands Physically Grip Hilt!
       nRoot.updateMatrixWorld(true);
@@ -1420,6 +1573,7 @@
 
       if (rawDt > TARGET_FRAME_MS * 0.0015 && currentDpr > 1.0) { currentDpr = 1.0; renderer.setPixelRatio(1.0); }
       if (calloutTimer > 0) { calloutTimer -= rawDt; if (calloutTimer <= 0) document.getElementById('moveCallout').classList.remove('show'); }
+      if (flashTimer > 0) { flashTimer -= rawDt; if (flashTimer <= 0) document.getElementById('impactFlash').classList.remove('on'); }
 
       if (hitstopT > 0) {
         hitstopT -= rawDt; camShake = Math.max(camShake, 0.10);
@@ -1445,6 +1599,13 @@
             player.walkPhase += dt * (player.isSprinting ? 14.5 : 10.0);
             player.yaw = Math.atan2(dir.x, dir.z);
             player.state = 'move';
+        player.dustCD -= rawDt;
+        if (player.isSprinting && player.dustCD <= 0) {
+          player.dustCD = 0.16;
+          spawnDust(player.pos.x, player.pos.z, 2);
+          player.sword.bladeTip.getWorldPosition(tmpTip);
+          spawnSparks(tmpTip.x, 0.08, tmpTip.z, 0xfde047, 2);
+        }
           } else {
             const seq = ['comboA', 'comboB', 'comboC', 'chargeUlt', 'roll', 'chargeLight', 'evade', 'comboUlt'];
             const pick = seq[Math.floor(Math.random() * seq.length)];
@@ -1480,6 +1641,13 @@
         player.yaw += dYaw * Math.min(1, dt * 14.0);
         player.turnLean += (Math.max(-0.22, Math.min(0.22, dYaw * 0.45)) - player.turnLean) * Math.min(1, dt * 10.0);
         player.state = 'move';
+        player.dustCD -= rawDt;
+        if (player.isSprinting && player.dustCD <= 0) {
+          player.dustCD = 0.16;
+          spawnDust(player.pos.x, player.pos.z, 2);
+          player.sword.bladeTip.getWorldPosition(tmpTip);
+          spawnSparks(tmpTip.x, 0.08, tmpTip.z, 0xfde047, 2);
+        }
       } else if (player.state === 'move' && !player.autoDemo) {
         player.state = 'idle'; player.moveDur = 0; player.isSprinting = false;
         player.runBlend *= 0.85; player.turnLean *= 0.85;
@@ -1490,7 +1658,7 @@
         const g = player.velY > 0 ? 22.0 : 52.0;
         player.velY -= g * rawDt;
         player.pos.y += player.velY * rawDt;
-        if (player.pos.y <= 0) { player.pos.y = 0; player.velY = 0; player.onGround = true; player.landSquash = 1.0; }
+        if (player.pos.y <= 0) { player.pos.y = 0; player.velY = 0; player.onGround = true; player.landSquash = 1.0; spawnDust(player.pos.x, player.pos.z, 5); }
       }
       if (player.landSquash > 0) player.landSquash = Math.max(0, player.landSquash - rawDt * 6.5);
 
@@ -1512,11 +1680,19 @@
           player.pos.x += Math.sin(player.yaw) * spd * rawDt;
           player.pos.z += Math.cos(player.yaw) * spd * rawDt;
         }
+        const mvMeta = MOVE_META[player.state];
+        if (mvMeta && mvMeta.lunge > 0 && p >= 0.22 && p <= 0.56) {
+          player.pos.x += Math.sin(player.yaw) * mvMeta.lunge * rawDt;
+          player.pos.z += Math.cos(player.yaw) * mvMeta.lunge * rawDt;
+        }
         if ((player.state === 'chargeUlt' || player.state === 'comboUlt') && bulletTimeStage === 1) {
           camState.bulletOrbit += rawDt * 2.1;
           if (p >= 0.62) {
             bulletTimeStage = 2; timeScale = 1.0; SFX.crack(); camShake = 0.28;
-            spawnGroundCrack(player.pos.x + Math.sin(player.yaw) * 1.4, player.pos.z + Math.cos(player.yaw) * 1.4, 1.35);
+            const gx = player.pos.x + Math.sin(player.yaw) * 1.4, gz = player.pos.z + Math.cos(player.yaw) * 1.4;
+            spawnGroundCrack(gx, gz, 1.35);
+            spawnShockwaveRing(gx, gz, 0xfde047, 5.5);
+            triggerImpactFlash();
           }
         }
         if (player.stateT >= player.stateDur) {
@@ -1540,6 +1716,13 @@
       player.group.position.copy(player.pos);
       player.group.rotation.y = player.yaw;
       applyNuonuo11BonePose(t);
+
+      // Update Nuonuo Grounding Shadow (scales & fades with jump/somersault height!)
+      const pHeight = player.pos.y + Math.max(0, player.rollPivot.position.y - 0.62);
+      const sScale = Math.max(0.45, 1.0 - pHeight * 0.28);
+      playerShadow.position.set(player.pos.x, 0.015, player.pos.z);
+      playerShadow.scale.setScalar(sScale);
+      playerShadow.material.opacity = Math.max(0.25, 0.85 - pHeight * 0.35);
 
       if (player.bellSwing > 0.01) { player.bellPivot.rotation.z = Math.sin(t * 26) * 0.45 * player.bellSwing; player.bellSwing *= 0.94; }
       else player.bellPivot.rotation.z = Math.sin(t * 3.5) * 0.06;
@@ -1597,14 +1780,19 @@
           if (d.aiState === 'dead' || player.hitSet.has(d.id)) continue;
           const dCenter = new THREE.Vector3(d.pos.x, 0.85, d.pos.z);
           if (distPointToSeg(dCenter, tmpBase, tmpTip) <= d.hurtR + 0.40) {
-            player.hitSet.add(d.id); d.hp = Math.max(0, d.hp - meta.dmg); d.hitFlash = 0.20;
-            d.dizzyT = meta.dmg >= 40 ? 1.5 : 0.7;
+            player.hitSet.add(d.id);
+            const isCrit = meta.dmg >= 45 || (player.pos.clone().sub(d.pos).normalize().dot(new THREE.Vector3(Math.sin(d.yaw), 0, Math.cos(d.yaw))) > 0.35);
+            const finalDmg = Math.round(meta.dmg * (isCrit ? 1.35 : 1.0));
+            d.hp = Math.max(0, d.hp - finalDmg); d.hitFlash = 0.20;
+            d.dizzyT = finalDmg >= 45 ? 1.5 : 0.7;
             const kDir = new THREE.Vector3().subVectors(d.pos, player.pos).setY(0).normalize();
             d.knockVel.copy(kDir).multiplyScalar(meta.kb);
-            hitstopT = meta.hitstop || 0.06; camShake = Math.max(camShake, meta.dmg >= 40 ? 0.16 : 0.07);
+            hitstopT = meta.hitstop || 0.06; camShake = Math.max(camShake, finalDmg >= 45 ? 0.16 : 0.07);
             player.ultGauge = Math.min(100, player.ultGauge + 12);
-            SFX.hit(meta.dmg >= 40);
-            spawnSparks(d.pos.x, 0.95, d.pos.z, meta.dmg >= 40 ? 0xef4444 : 0xfef08a, 10);
+            SFX.hit(finalDmg >= 45);
+            spawnSparks(d.pos.x, 0.95, d.pos.z, isCrit ? 0xef4444 : 0xfef08a, 10);
+            spawnFloatingText(d.pos.x, 1.85, d.pos.z, isCrit ? `CRIT! -${finalDmg}` : `-${finalDmg}`, isCrit ? '#fb923c' : '#fef08a', isCrit ? 1.25 : 1.0);
+            if (finalDmg >= 45) spawnShockwaveRing(d.pos.x, d.pos.z, ribbonMat.color.getHex(), 3.2);
             if (d.hp <= 0) { d.aiState = 'dead'; d.aiT = 0; player.kills++; }
           }
         }
@@ -1725,6 +1913,16 @@
 
         d.extrasGrp.visible = d.dizzyT > 0;
         if (d.dizzyT > 0) d.stars.rotation.y = t * 5.0;
+
+        // Round 4: Dragon Telegraph Danger Ring
+        const showDanger = d.aiState === 'telegraph' || d.aiState === 'fireWindup';
+        d.dangerRing.visible = showDanger;
+        if (showDanger) {
+          const pulse = 1.0 + Math.sin(t * 24) * 0.12;
+          d.dangerRing.scale.setScalar(pulse);
+          d.dangerRing.material.color.setHex(d.aiState === 'fireWindup' ? 0xf97316 : 0xef4444);
+        }
+        d.shadowMesh.position.y = 0.015 - bounce;
         for (const m of d.mats) {
           if (d.hitFlash > 0) m.emissive.setHex(0xffffff);
           else if (d.aiState === 'telegraph' || d.aiState === 'fireWindup') m.emissive.setHex(Math.sin(t * 28) > 0 ? (d.aiState === 'fireWindup' ? 0xff6600 : 0xcc2222) : 0x440000);
@@ -1782,8 +1980,77 @@
           if (fb.life <= 0) fb.mesh.visible = false;
         }
       }
+      for (const d of dustPool) {
+        if (d.life > 0) {
+          d.life -= rawDt;
+          d.mesh.position.addScaledVector(d.vel, rawDt);
+          d.mesh.scale.multiplyScalar(1.0 + rawDt * 1.6);
+          d.mesh.material.opacity = Math.max(0, (d.life / d.maxLife) * 0.48);
+          if (d.life <= 0) d.mesh.visible = false;
+        }
+      }
+      for (const r of ringPool) {
+        if (r.life > 0) {
+          r.life -= rawDt;
+          const prog = 1.0 - r.life / r.maxLife;
+          r.mesh.scale.setScalar(0.4 + prog * r.maxScale);
+          r.mesh.material.opacity = Math.max(0, (1.0 - prog) * 0.85);
+          if (r.life <= 0) r.mesh.visible = false;
+        }
+      }
+      for (const dp of dmgPool) {
+        if (dp.life > 0) {
+          dp.life -= rawDt;
+          dp.sprite.position.y += dp.vy * rawDt;
+          dp.sprite.material.opacity = Math.min(1, (dp.life / dp.maxLife) * 1.4);
+          if (dp.life <= 0) dp.sprite.visible = false;
+        }
+      }
+
+      // Round 3: Update Spirit White Wolf「小白」Companion AI
+      if (xiaobai.timer > 0) {
+        xiaobai.timer -= dt;
+        xiaobai.atkCD -= dt;
+        let tgt = dragons.find(d => d.id === xiaobai.targetIdx && d.aiState !== 'dead') || dragons.find(d => d.aiState !== 'dead');
+        if (tgt) {
+          const dx = tgt.pos.x - xiaobai.pos.x, dz = tgt.pos.z - xiaobai.pos.z;
+          const dLen = Math.hypot(dx, dz);
+          xiaobai.yaw = Math.atan2(dx, dz);
+          if (dLen > 1.25) {
+            xiaobai.pos.x += (dx / dLen) * 8.6 * dt;
+            xiaobai.pos.z += (dz / dLen) * 8.6 * dt;
+          } else if (xiaobai.atkCD <= 0) {
+            xiaobai.atkCD = 0.95;
+            tgt.hp = Math.max(0, tgt.hp - 25); tgt.hitFlash = 0.16; tgt.dizzyT = 0.8;
+            SFX.hit(false);
+            spawnSparks(tgt.pos.x, 0.9, tgt.pos.z, 0xfef08a, 8);
+            spawnFloatingText(tgt.pos.x, 1.85, tgt.pos.z, '小白! -25', '#fde047', 1.1);
+            if (tgt.hp <= 0) { tgt.aiState = 'dead'; tgt.aiT = 0; player.kills++; }
+            xiaobai.targetIdx = (xiaobai.targetIdx + 1) % dragons.length;
+          }
+        }
+        const xbBounce = Math.abs(Math.sin(t * 14)) * 0.16;
+        xiaobai.root.position.set(xiaobai.pos.x, xbBounce, xiaobai.pos.z);
+        xiaobai.root.rotation.y = xiaobai.yaw;
+        xiaobai.tail.rotation.y = Math.sin(t * 18) * 0.45;
+        xiaobai.legs.forEach((lg, li) => { lg.rotation.x = Math.sin(t * 16 + (li < 2 ? 0 : Math.PI)) * 0.55; });
+        if (xiaobai.timer <= 0) {
+          xiaobai.root.visible = false;
+          spawnSparks(xiaobai.pos.x, 0.5, xiaobai.pos.z, 0xfde047, 10);
+        }
+      }
 
       haloRing.rotation.z = t * 0.18; cloudRing.rotation.y = t * 0.015; qiPoints.rotation.y = t * 0.04;
+
+      // Round 4: Dynamic FOV Pulse
+      let targetFov = 42;
+      if (bulletTimeStage === 1) targetFov = 36;
+      else if (bulletTimeStage === 2) targetFov = 49;
+      else if (player.state === 'move' && player.isSprinting) targetFov = 46;
+      if (Math.abs(camera.fov - targetFov) > 0.05) {
+        camera.fov += (targetFov - camera.fov) * Math.min(1, rawDt * 8.5);
+        camera.updateProjectionMatrix();
+      }
 
       const effYaw = camState.yaw + camState.bulletOrbit;
       const effDist = bulletTimeStage === 1 ? camState.dist * 0.78 : camState.dist;
