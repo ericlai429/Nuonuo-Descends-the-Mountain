@@ -253,6 +253,58 @@
       .tbtn.btn-c { width: 58px; height: 58px; right: 16px; bottom: 80px; }
       .tbtn.mini-bell { width: 36px; height: 36px; right: 88px; bottom: 84px; }
     }
+
+    /* =====================================================================
+       iPhone Portrait "3D Mini-TV" Upper-Half Viewport + Landscape Fullscreen
+       ===================================================================== */
+    #tvHint { display: none; }
+    body.portrait-tv {
+      background: radial-gradient(circle at 50% 25%, #162238 0%, #090d16 70%, #05070c 100%);
+    }
+    body.portrait-tv canvas#gl {
+      top: max(58px, calc(env(safe-area-inset-top) + 52px));
+      left: 8px; right: 8px; bottom: auto;
+      width: calc(100vw - 16px);
+      height: min(43dvh, calc((100vw - 16px) * 0.62));
+      border-radius: 14px;
+      border: 2px solid rgba(246, 213, 122, 0.58);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78), 0 0 18px rgba(246, 213, 122, 0.16);
+    }
+    body.portrait-tv #impactFlash,
+    body.portrait-tv #threatOverlay {
+      top: max(58px, calc(env(safe-area-inset-top) + 52px));
+      left: 8px; right: 8px; bottom: auto;
+      width: calc(100vw - 16px);
+      height: min(43dvh, calc((100vw - 16px) * 0.62));
+      border-radius: 14px; overflow: hidden;
+    }
+    body.portrait-tv .cinema-bar.bot { display: none; }
+    body.portrait-tv #moveCallout {
+      top: calc(max(58px, calc(env(safe-area-inset-top) + 52px)) + 8px);
+      font-size: 12px; padding: 4px 12px;
+    }
+    body.portrait-tv #tvHint {
+      display: block;
+      position: fixed;
+      top: calc(max(58px, calc(env(safe-area-inset-top) + 52px)) + min(43dvh, calc((100vw - 16px) * 0.62)) + 5px);
+      left: 0; right: 0; text-align: center;
+      font-size: 10px; color: #94a3b8; pointer-events: none; z-index: 22;
+    }
+    body.portrait-tv #dojoPanel {
+      top: calc(max(58px, calc(env(safe-area-inset-top) + 52px)) + min(43dvh, calc((100vw - 16px) * 0.62)) + 24px);
+      left: 10px; right: 10px; width: auto; max-width: none; padding: 6px 8px;
+    }
+    body.portrait-tv .joy-zone {
+      bottom: max(24px, calc(env(safe-area-inset-bottom) + 18px));
+    }
+    body.portrait-tv .pad-right.abc-arc {
+      bottom: max(20px, calc(env(safe-area-inset-bottom) + 14px));
+    }
+    body.landscape-mobile .topbar {
+      padding: 3px 8px; gap: 4px;
+    }
+    body.landscape-mobile .brand { font-size: 11.5px; }
+    body.landscape-mobile .topbar button { padding: 3px 6px; font-size: 10px; }
   </style>
 </head>
 <body>
@@ -286,6 +338,7 @@
   </div>
 
   <div id="moveCallout">待機</div>
+  <div id="tvHint">📺 3D小電視投影視埠（橫握 iPhone 自動全螢幕）</div>
 
   <div id="dojoPanel">
     <div class="dojo-head">
@@ -364,6 +417,22 @@
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 150);
+
+    function syncViewportLayout() {
+      const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+      const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      const isPortrait = vh > vw;
+      document.body.classList.toggle('portrait-tv', isPortrait);
+      document.body.classList.toggle('landscape-mobile', IS_MOBILE && !isPortrait);
+      const rect = canvasEl.getBoundingClientRect();
+      const cw = Math.max(1, Math.round(rect.width || vw));
+      const ch = Math.max(1, Math.round(rect.height || vh));
+      camera.aspect = cw / ch;
+      camera.updateProjectionMatrix();
+      renderer.setSize(cw, ch, false);
+      if (IS_MOBILE) window.scrollTo(0, 0);
+    }
+    syncViewportLayout();
 
     // =========================================================================
     // 1. Web Audio Procedural Combat SFX
@@ -3669,11 +3738,16 @@
       renderer.render(scene, camera);
     }
 
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight, false);
-    });
+    window.addEventListener('resize', syncViewportLayout);
+    window.addEventListener('orientationchange', () => setTimeout(syncViewportLayout, 140));
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', syncViewportLayout);
+    if (IS_MOBILE) {
+      window.addEventListener('pointerdown', () => {
+        if (screen.orientation && screen.orientation.lock) {
+          screen.orientation.lock('landscape').catch(() => {});
+        }
+      }, { once: true });
+    }
 
     requestAnimationFrame(animate);
   </script>
