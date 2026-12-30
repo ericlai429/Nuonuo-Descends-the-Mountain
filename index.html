@@ -2009,6 +2009,24 @@
           player.wQuatCurr.slerp(targetWQuat, wAlpha);
           player.weaponMount.position.copy(player.wPosCurr);
           player.weaponMount.quaternion.copy(player.wQuatCurr);
+          if ((s === 'idle' || s === 'move') && player.onGround && inkTaijiState.swordPhase === 'idle') {
+            player.weaponMount.updateMatrixWorld(true);
+            const hiltW = player.weaponMount.getWorldPosition(new THREE.Vector3());
+            const tipW = player.sword.bladeTip.getWorldPosition(new THREE.Vector3());
+            const vCur = tipW.clone().sub(hiltW);
+            const L = vCur.length();
+            const hLen = Math.hypot(vCur.x, vCur.z);
+            if (L > 0.3 && hLen > 0.05) {
+              const targetTipY = 0.03;
+              const dy = Math.max(-L * 0.96, Math.min(L * 0.96, targetTipY - hiltW.y));
+              const newHLen = Math.sqrt(Math.max(0.001, L * L - dy * dy));
+              const vTgt = new THREE.Vector3(vCur.x * (newHLen / hLen), dy, vCur.z * (newHLen / hLen)).normalize();
+              const qFix = new THREE.Quaternion().setFromUnitVectors(vCur.clone().normalize(), vTgt);
+              const wQ = player.weaponMount.getWorldQuaternion(new THREE.Quaternion());
+              const fixedLocalQ = nRoot.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(qFix).multiply(wQ);
+              player.weaponMount.quaternion.copy(fixedLocalQ);
+            }
+          }
         }
 
         if (player.updateHairPhysics) player.updateHairPhysics(t, dt);
