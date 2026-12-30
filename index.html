@@ -318,8 +318,7 @@
       top: max(6px, env(safe-area-inset-top));
       left: 6px; right: 6px; bottom: auto;
       width: calc(100vw - 12px);
-      height: 42vh;
-      height: min(44dvh, calc((100vw - 12px) * 0.72));
+      height: var(--tv-h, 42vh);
       border-radius: 14px;
       border: 2px solid rgba(246, 213, 122, 0.62);
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.78), 0 0 18px rgba(246, 213, 122, 0.16);
@@ -329,12 +328,11 @@
       top: max(6px, env(safe-area-inset-top));
       left: 6px; right: 6px; bottom: auto;
       width: calc(100vw - 12px);
-      height: 42vh;
-      height: min(44dvh, calc((100vw - 12px) * 0.72));
+      height: var(--tv-h, 42vh);
       border-radius: 14px; overflow: hidden;
     }
     body.portrait-tv .topbar {
-      top: calc(max(6px, env(safe-area-inset-top)) + min(44dvh, calc((100vw - 12px) * 0.72)) + 6px);
+      top: calc(env(safe-area-inset-top, 0px) + var(--tv-h, 42vh) + 12px);
       left: 6px; right: 6px;
       padding: 4px 8px; gap: 4px; border-radius: 8px;
     }
@@ -356,20 +354,24 @@
     }
     body.portrait-tv #tvHint { display: none; }
     body.portrait-tv #dojoPanel {
-      top: calc(max(6px, env(safe-area-inset-top)) + min(44dvh, calc((100vw - 12px) * 0.72)) + 48px);
+      top: calc(env(safe-area-inset-top, 0px) + var(--tv-h, 42vh) + 56px);
       left: 8px; right: 8px; width: auto; max-width: none; padding: 6px 8px;
     }
     #portraitMidDock { display: none; }
     body.portrait-tv #portraitMidDock {
-      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
       position: fixed; left: 50%; transform: translateX(-50%);
       bottom: max(26px, calc(env(safe-area-inset-bottom) + 20px));
       z-index: 26; pointer-events: auto;
     }
     body.portrait-tv #portraitMidDock button {
-      min-width: 86px; padding: 8px 10px; border-radius: 999px;
-      font-size: 11.5px; font-weight: 800; letter-spacing: 0.4px;
+      width: 46px; height: 46px; min-width: 46px; padding: 0; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; line-height: 1;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+    body.portrait-tv #btnBloodMid:not(.on) {
+      opacity: 0.45; filter: grayscale(0.8);
     }
     body.portrait-tv .joy-zone {
       left: max(10px, env(safe-area-inset-left));
@@ -445,8 +447,18 @@
   <div id="touchControls" class="visible">
     <div class="joy-zone" id="joyZone"><div class="joy-knob" id="joyKnob"></div></div>
     <div id="portraitMidDock">
-      <button id="btnDojoMid">🥋 連技道場</button>
-      <button id="btnBloodMid" class="btn-blood on">🔞 18X 開</button>
+      <button id="btnDojoMid" title="連技道場" aria-label="連技道場">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="4.2" r="2.2" fill="#d97706" stroke="#fde68a"/>
+          <rect x="10.2" y="6.8" width="3.6" height="12.2" rx="1.2" fill="#b45309" stroke="#fde68a"/>
+          <line x1="6" y1="9.2" x2="10.2" y2="10.2" stroke="#fde68a"/>
+          <line x1="18" y1="10.2" x2="13.8" y2="11.2" stroke="#fde68a"/>
+          <line x1="6.8" y1="13.5" x2="10.2" y2="13" stroke="#fde68a"/>
+          <path d="M13.8 14.8 L17.5 17.5 L16 20.5" stroke="#fde68a"/>
+          <line x1="7" y1="21" x2="17" y2="21" stroke="#fde68a"/>
+        </svg>
+      </button>
+      <button id="btnBloodMid" class="btn-blood on" title="18X 濺血特效" aria-label="18X 濺血特效">🔞</button>
     </div>
     <div class="pad-right abc-arc">
       <button class="tbtn mini-bell" id="btnBellMini" data-g="BELL" title="召喚小白 / 大白"><span class="cd-mask"></span>🔔</button>
@@ -515,6 +527,10 @@
       const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
       const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
       const isPortrait = vh > vw;
+      if (isPortrait) {
+        const tvH = Math.max(200, Math.min(Math.round(vh * 0.44), Math.round((vw - 12) * 0.72)));
+        document.documentElement.style.setProperty('--tv-h', tvH + 'px');
+      }
       document.body.classList.toggle('portrait-tv', isPortrait);
       document.body.classList.toggle('landscape-mobile', IS_MOBILE && !isPortrait);
       if (isPortrait && (IS_MOBILE || vw <= 480) && !_portraitAutoDemoApplied && typeof player !== 'undefined') {
@@ -2144,10 +2160,7 @@
       btn.classList.toggle('toggle-on', on);
       btn.textContent = on ? '🥋 離開道場' : '🥋 連技道場';
       const midDojo = document.getElementById('btnDojoMid');
-      if (midDojo) {
-        midDojo.classList.toggle('toggle-on', on);
-        midDojo.textContent = on ? '🥋 離開道場' : '🥋 連技道場';
-      }
+      if (midDojo) midDojo.classList.toggle('toggle-on', on);
       if (on && player.autoDemo) {
         player.autoDemo = false;
         const adBtn = document.getElementById('btnAutoDemo');
@@ -2747,10 +2760,7 @@
       b.classList.toggle('on', player.bloodFX);
       b.textContent = player.bloodFX ? '🔞 開' : '🔞 關';
       const bm = document.getElementById('btnBloodMid');
-      if (bm) {
-        bm.classList.toggle('on', player.bloodFX);
-        bm.textContent = player.bloodFX ? '🔞 18X 開' : '🔞 18X 關';
-      }
+      if (bm) bm.classList.toggle('on', player.bloodFX);
       SFX.charge(player.bloodFX ? 3 : 1);
       if (!player.bloodFX) {
         for (const d of bloodDropPool) { d.life = 0; d.mesh.visible = false; }
