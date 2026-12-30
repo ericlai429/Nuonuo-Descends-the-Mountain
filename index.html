@@ -331,12 +331,32 @@
       top: calc(max(58px, calc(env(safe-area-inset-top) + 52px)) + min(43dvh, calc((100vw - 16px) * 0.62)) + 24px);
       left: 10px; right: 10px; width: auto; max-width: none; padding: 6px 8px;
     }
+    #portraitMidDock { display: none; }
+    body.portrait-tv #portraitMidDock {
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: max(26px, calc(env(safe-area-inset-bottom) + 20px));
+      z-index: 26; pointer-events: auto;
+    }
+    body.portrait-tv #portraitMidDock button {
+      min-width: 86px; padding: 8px 10px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 800; letter-spacing: 0.4px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
     body.portrait-tv .joy-zone {
-      bottom: max(24px, calc(env(safe-area-inset-bottom) + 18px));
+      left: max(10px, env(safe-area-inset-left));
+      width: 96px; height: 96px;
+      bottom: max(26px, calc(env(safe-area-inset-bottom) + 20px));
     }
     body.portrait-tv .pad-right.abc-arc {
+      right: max(8px, env(safe-area-inset-right));
+      width: 148px; height: 142px;
       bottom: max(20px, calc(env(safe-area-inset-bottom) + 14px));
     }
+    body.portrait-tv .tbtn.btn-a { width: 64px; height: 64px; right: 2px; bottom: 2px; }
+    body.portrait-tv .tbtn.btn-b { width: 52px; height: 52px; right: 74px; bottom: 10px; }
+    body.portrait-tv .tbtn.btn-c { width: 52px; height: 52px; right: 12px; bottom: 74px; }
+    body.portrait-tv .tbtn.mini-bell { width: 34px; height: 34px; right: 78px; bottom: 78px; font-size: 13px; }
     body.landscape-mobile .topbar {
       padding: 3px 8px; gap: 4px;
     }
@@ -394,6 +414,10 @@
 
   <div id="touchControls" class="visible">
     <div class="joy-zone" id="joyZone"><div class="joy-knob" id="joyKnob"></div></div>
+    <div id="portraitMidDock">
+      <button id="btnDojoMid">🥋 連技道場</button>
+      <button id="btnBloodMid" class="btn-blood">🔞 18X 關</button>
+    </div>
     <div class="pad-right abc-arc">
       <button class="tbtn mini-bell" id="btnBellMini" data-g="BELL" title="召喚小白 / 大白"><span class="cd-mask"></span>🔔</button>
       <button class="tbtn btn-c" id="btnC" data-g="C"><span class="cd-mask"></span><span class="glow-ring"></span><span class="k">C</span><span class="sub" id="lblC">勢・跳躍</span></button>
@@ -452,12 +476,20 @@
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 150);
+    let _portraitAutoDemoApplied = false;
     function syncViewportLayout() {
       const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
       const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
       const isPortrait = vh > vw;
       document.body.classList.toggle('portrait-tv', isPortrait);
       document.body.classList.toggle('landscape-mobile', IS_MOBILE && !isPortrait);
+      if (isPortrait && (IS_MOBILE || vw <= 480) && !_portraitAutoDemoApplied && typeof player !== 'undefined') {
+        _portraitAutoDemoApplied = true;
+        player.autoDemo = true;
+        player.demoBellTimer = 15.0;
+        const adBtn = document.getElementById('btnAutoDemo');
+        if (adBtn) { adBtn.classList.add('active'); adBtn.textContent = '自動演示中'; }
+      }
       const rect = canvasEl.getBoundingClientRect();
       const cw = Math.max(1, Math.round(rect.width || vw));
       const ch = Math.max(1, Math.round(rect.height || vh));
@@ -1914,6 +1946,16 @@
       const btn = document.getElementById('btnDojo');
       btn.classList.toggle('toggle-on', on);
       btn.textContent = on ? '🥋 離開道場' : '🥋 連技道場';
+      const midDojo = document.getElementById('btnDojoMid');
+      if (midDojo) {
+        midDojo.classList.toggle('toggle-on', on);
+        midDojo.textContent = on ? '🥋 離開道場' : '🥋 連技道場';
+      }
+      if (on && player.autoDemo) {
+        player.autoDemo = false;
+        const adBtn = document.getElementById('btnAutoDemo');
+        if (adBtn) { adBtn.classList.remove('active'); adBtn.textContent = '電影自動演示'; }
+      }
       for (const d of dragons) d.root.visible = !on;
       if (on) {
         player.pos.set(0, 0, 1.4);
@@ -2478,6 +2520,11 @@
       const b = e.currentTarget;
       b.classList.toggle('on', player.bloodFX);
       b.textContent = player.bloodFX ? '🔞 開' : '🔞 關';
+      const bm = document.getElementById('btnBloodMid');
+      if (bm) {
+        bm.classList.toggle('on', player.bloodFX);
+        bm.textContent = player.bloodFX ? '🔞 18X 開' : '🔞 18X 關';
+      }
       SFX.charge(player.bloodFX ? 3 : 1);
       if (!player.bloodFX) {
         for (const d of bloodDropPool) { d.life = 0; d.mesh.visible = false; }
@@ -2485,6 +2532,9 @@
       }
       showCallout(player.bloodFX ? '🔞 18禁濺血特效：已開啟' : '🔞 18禁濺血特效：已關閉（全齡模式）');
     };
+    document.getElementById('btnDojoMid').onclick = () => document.getElementById('btnDojo').click();
+    document.getElementById('btnBloodMid').onclick = () => document.getElementById('btnBlood').click();
+    syncViewportLayout();
     const _poleR = new THREE.Vector3(-0.55, -0.65, -0.52).normalize();
     const _poleL = new THREE.Vector3(0.55, -0.65, -0.52).normalize();
     const _wPosTmp = new THREE.Vector3();
@@ -3760,7 +3810,8 @@
         camera.fov += (targetFov - camera.fov) * Math.min(1, rawDt * 8.5);
         camera.updateProjectionMatrix();
       }
-      if (player.softLock && !draggingCam && !rmbDown && !player.autoDemo && bulletTimeStage === 0) {
+      let povTarget = null;
+      if ((player.softLock || player.autoDemo) && !draggingCam && !rmbDown && bulletTimeStage === 0) {
         let tgt = dojoState.active ? dojoDummy.pos : null;
         if (!tgt && dragons.length > 0) {
           let bestD = 999;
@@ -3770,22 +3821,39 @@
             if (dist < bestD) { bestD = dist; tgt = d.pos; }
           }
         }
+        povTarget = tgt;
         if (tgt) {
-          const desiredYaw = Math.atan2(player.pos.x - tgt.x, player.pos.z - tgt.z);
+          const isPortraitTv = document.body.classList.contains('portrait-tv');
+          const sway = (player.autoDemo || isPortraitTv) ? Math.sin(t * 0.45) * 0.28 : 0;
+          const desiredYaw = Math.atan2(player.pos.x - tgt.x, player.pos.z - tgt.z) + sway;
           let dCam = desiredYaw - camState.yaw;
           while (dCam > Math.PI) dCam -= Math.PI * 2;
           while (dCam < -Math.PI) dCam += Math.PI * 2;
-          camState.yaw += dCam * Math.min(1, rawDt * 2.2);
+          const trackRate = (player.autoDemo || isPortraitTv) ? 3.4 : 2.2;
+          camState.yaw += dCam * Math.min(1, rawDt * trackRate);
+          if (player.autoDemo || isPortraitTv) {
+            camState.pitch += (0.26 - camState.pitch) * Math.min(1, rawDt * 2.5);
+          }
         }
       }
+      const isPortraitTv = document.body.classList.contains('portrait-tv');
+      const baseDist = isPortraitTv ? Math.min(camState.dist, 5.9) : (player.autoDemo ? Math.min(camState.dist, 6.6) : camState.dist);
       const effYaw = camState.yaw + camState.bulletOrbit;
-      const effDist = bulletTimeStage === 1 ? camState.dist * 0.78 : camState.dist;
+      const effDist = bulletTimeStage === 1 ? baseDist * 0.78 : baseDist;
       let cx = player.pos.x + effDist * Math.cos(camState.pitch) * Math.sin(effYaw);
       let cy = player.pos.y + 0.95 + effDist * Math.sin(camState.pitch);
       let cz = player.pos.z + effDist * Math.cos(camState.pitch) * Math.cos(effYaw);
       if (camShake > 0.002) { cx += (Math.random() - 0.5) * camShake; cy += (Math.random() - 0.5) * camShake; camShake *= 0.86; }
       camera.position.set(cx, cy, cz);
-      camera.lookAt(player.pos.x, player.pos.y + 0.72, player.pos.z);
+      if (povTarget && (player.autoDemo || isPortraitTv)) {
+        camera.lookAt(
+          player.pos.x + (povTarget.x - player.pos.x) * 0.28,
+          player.pos.y + 0.76,
+          player.pos.z + (povTarget.z - player.pos.z) * 0.28
+        );
+      } else {
+        camera.lookAt(player.pos.x, player.pos.y + 0.72, player.pos.z);
+      }
       updateGamepadGlowUI();
       document.getElementById('hpBar').style.width = `${(player.hp / player.maxHp) * 100}%`;
       document.getElementById('ultBar').style.width = `${player.ultGauge}%`;
