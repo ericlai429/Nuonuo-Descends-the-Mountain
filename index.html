@@ -492,20 +492,50 @@
     // =========================================================================
     // 4. Object-Pooled VFX (Ribbon Trail, Ground Cracks, Rock Shards, Sparks)
     // =========================================================================
-    const RIBBON_SEGMENTS = 12;
+    const RIBBON_SEGMENTS = 28;
     const ribbonPos = new Float32Array(RIBBON_SEGMENTS * 2 * 3);
+    const ribbonCol = new Float32Array(RIBBON_SEGMENTS * 2 * 3);
     const ribbonIdx = [];
     for (let i = 0; i < RIBBON_SEGMENTS - 1; i++) {
       const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
       ribbonIdx.push(a, b, c, b, d, c);
+      const tFade = Math.pow(1.0 - i / (RIBBON_SEGMENTS - 1), 1.55);
+      const baseFade = tFade * 0.45;
+      ribbonCol[a * 3] = baseFade; ribbonCol[a * 3 + 1] = baseFade; ribbonCol[a * 3 + 2] = baseFade;
+      ribbonCol[b * 3] = tFade; ribbonCol[b * 3 + 1] = tFade; ribbonCol[b * 3 + 2] = tFade;
     }
     const ribbonGeo = new THREE.BufferGeometry();
     ribbonGeo.setAttribute('position', new THREE.BufferAttribute(ribbonPos, 3));
+    ribbonGeo.setAttribute('color', new THREE.BufferAttribute(ribbonCol, 3));
     ribbonGeo.setIndex(ribbonIdx);
-    const ribbonMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const ribbonMat = new THREE.MeshBasicMaterial({ color: 0xfde047, vertexColors: true, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
     const ribbonMesh = new THREE.Mesh(ribbonGeo, ribbonMat);
     ribbonMesh.frustumCulled = false; ribbonMesh.visible = false; scene.add(ribbonMesh);
     const ribbonHistory = Array.from({ length: RIBBON_SEGMENTS }, () => ({ base: new THREE.Vector3(), tip: new THREE.Vector3() }));
+    let ribbonFadeT = 0;
+
+    // 3D Glowing Sword Ghost Afterimage Pool (6 pooled blade meshes, zero GC!)
+    const ghostBladeGeo = new THREE.BoxGeometry(0.24, 1.48, 0.03);
+    ghostBladeGeo.translate(0, 0.88, 0);
+    const swordGhostPool = Array.from({ length: 6 }, () => {
+      const m = new THREE.Mesh(
+        ghostBladeGeo,
+        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      m.visible = false; scene.add(m);
+      return { mesh: m, life: 0, maxLife: 0.24 };
+    });
+    let ghostStampCD = 0;
+    function stampSwordGhost(swordGroup, colorHex) {
+      const slot = swordGhostPool.find(g => g.life <= 0) || swordGhostPool[0];
+      swordGroup.getWorldPosition(slot.mesh.position);
+      swordGroup.getWorldQuaternion(slot.mesh.quaternion);
+      swordGroup.getWorldScale(slot.mesh.scale);
+      slot.mesh.material.color.setHex(colorHex);
+      slot.mesh.material.opacity = 0.42;
+      slot.mesh.visible = true;
+      slot.life = slot.maxLife;
+    }
 
     function createCrackTexture() {
       const c = document.createElement('canvas'); c.width = 256; c.height = 256;
@@ -1241,20 +1271,35 @@
         twoHanded = true;
         ribbonMat.color.setHex(0xfef08a);
       } else if (s === 'chargeUlt' || s === 'comboUlt') {
-        if (p < 0.62) {
-          const ap = p / 0.62;
-          liftY = Math.sin(ap * Math.PI) * 1.15;
-          torX = -0.30; hipDrop = -0.05;
+        ribbonMat.color.setHex(0xfde047);
+        if (p < 0.38) {
+          // Phase 1: 360° Centrifugal Spin-Up Momentum while leaping!
+          const u = p / 0.38;
+          liftY = Math.sin(u * Math.PI * 0.5) * 1.15;
+          pelY = u * Math.PI * 2.0; // 360° spin around body!
+          torX = -0.15; hipDrop = -0.05;
+          lT = [-0.65, 0, -0.10]; lS = [0.95, 0, 0]; rT = [-0.55, 0, 0.10]; rS = [0.85, 0, 0];
+          wPos = [0.06, 0.24 + u * 0.20, 0.30 - u * 0.12];
+          wRot = [1.20 - u * 2.65, 0, 0.40 * (1 - u)];
+          twoHanded = true;
+        } else if (p < 0.62) {
+          // Phase 2: Apex Bullet-Time Hoist (sword raised high overhead!)
+          const u = (p - 0.38) / 0.24;
+          liftY = 1.15 + Math.sin(u * Math.PI) * 0.12;
+          torX = -0.34; hipDrop = -0.04;
           lT = [-0.75, 0, 0]; lS = [1.15, 0, 0]; rT = [-0.55, 0, 0]; rS = [0.95, 0, 0];
-          // Airborne sword raised skyward!
-          wPos = [0.0, 0.48, 0.12]; wRot = [-0.32, 0, 0];
+          wPos = [0.0, 0.48, 0.10]; wRot = [-1.52, 0, 0];
           twoHanded = true;
         } else {
-          const sp = Math.min(1, (p - 0.62) / 0.16);
-          hipDrop = -0.15 * (1 - sp * 0.3);
-          torX = 0.52 * (1 - sp * 0.35);
+          // Phase 3: Explosive Centrifugal Downward Slam!
+          const sp = Math.min(1, (p - 0.62) / 0.18);
+          const slamK = evalSlashCurve(0.24 + sp * 0.40);
+          liftY = Math.max(0, 1.15 * (1 - sp * 1.35));
+          hipDrop = -0.16 * Math.min(1, sp * 1.2);
+          torX = -0.34 + sp * 0.88;
           lT = [-0.65, 0, 0]; lS = [0.95, 0, 0]; rT = [0.35, 0, 0]; rS = [0.55, 0, 0];
-          wPos = [0.0, 0.24, 0.36]; wRot = [1.26, 0, 0];
+          wPos = [0.0, 0.44 - Math.max(0, slamK) * 0.22, 0.14 + Math.max(0, slamK) * 0.24];
+          wRot = [-1.52 + Math.max(0, slamK) * 2.78, 0, 0];
           twoHanded = true;
         }
       }
@@ -1499,11 +1544,14 @@
       if (player.bellSwing > 0.01) { player.bellPivot.rotation.z = Math.sin(t * 26) * 0.45 * player.bellSwing; player.bellSwing *= 0.94; }
       else player.bellPivot.rotation.z = Math.sin(t * 3.5) * 0.06;
 
-      // Blade Ribbon Trail & Swept Hitbox
+      // Blade Cinematic Ribbon Trail, 3D Ghost Afterimages & Swept Hitbox
       player.group.updateMatrixWorld(true);
       const meta = MOVE_META[player.state];
-      const isActive = meta && meta.active[1] > 0 && player.stateT >= meta.active[0] && player.stateT <= meta.active[1];
-      if (isActive) {
+      const isSwinging = Boolean(meta && meta.active[1] > 0 && player.stateT <= meta.dur * 0.82);
+      const isActive = Boolean(meta && meta.active[1] > 0 && player.stateT >= meta.active[0] && player.stateT <= meta.active[1]);
+
+      if (isSwinging) {
+        ribbonFadeT = 0.28;
         player.sword.bladeBase.getWorldPosition(tmpBase);
         player.sword.bladeTip.getWorldPosition(tmpTip);
         for (let i = RIBBON_SEGMENTS - 1; i > 0; i--) {
@@ -1515,8 +1563,36 @@
           ribbonPos[idx] = ribbonHistory[i].base.x; ribbonPos[idx + 1] = ribbonHistory[i].base.y; ribbonPos[idx + 2] = ribbonHistory[i].base.z;
           ribbonPos[idx + 3] = ribbonHistory[i].tip.x; ribbonPos[idx + 4] = ribbonHistory[i].tip.y; ribbonPos[idx + 5] = ribbonHistory[i].tip.z;
         }
-        ribbonGeo.attributes.position.needsUpdate = true; ribbonMesh.visible = true;
+        ribbonGeo.attributes.position.needsUpdate = true;
+        ribbonMat.opacity = 0.92;
+        ribbonMesh.visible = true;
 
+        ghostStampCD -= rawDt;
+        if (ghostStampCD <= 0) {
+          ghostStampCD = 0.028;
+          stampSwordGhost(player.sword.group, ribbonMat.color.getHex());
+        }
+      } else if (ribbonFadeT > 0) {
+        ribbonFadeT -= rawDt;
+        ribbonMat.opacity = Math.max(0, (ribbonFadeT / 0.28) * 0.92);
+        ribbonMesh.visible = ribbonFadeT > 0;
+      } else {
+        ribbonMesh.visible = false;
+        player.sword.bladeBase.getWorldPosition(tmpBase); player.sword.bladeTip.getWorldPosition(tmpTip);
+        for (const h of ribbonHistory) { h.base.copy(tmpBase); h.tip.copy(tmpTip); }
+      }
+
+      for (const g of swordGhostPool) {
+        if (g.life > 0) {
+          g.life -= rawDt;
+          g.mesh.material.opacity = Math.max(0, (g.life / g.maxLife) * 0.42);
+          if (g.life <= 0) g.mesh.visible = false;
+        }
+      }
+
+      if (isActive) {
+        player.sword.bladeBase.getWorldPosition(tmpBase);
+        player.sword.bladeTip.getWorldPosition(tmpTip);
         for (const d of dragons) {
           if (d.aiState === 'dead' || player.hitSet.has(d.id)) continue;
           const dCenter = new THREE.Vector3(d.pos.x, 0.85, d.pos.z);
@@ -1532,10 +1608,6 @@
             if (d.hp <= 0) { d.aiState = 'dead'; d.aiT = 0; player.kills++; }
           }
         }
-      } else {
-        ribbonMesh.visible = false;
-        player.sword.bladeBase.getWorldPosition(tmpBase); player.sword.bladeTip.getWorldPosition(tmpTip);
-        for (const h of ribbonHistory) { h.base.copy(tmpBase); h.tip.copy(tmpTip); }
       }
 
       // Dragon-vs-Dragon Pushbox Separation (keep 360° flanking spread!)
