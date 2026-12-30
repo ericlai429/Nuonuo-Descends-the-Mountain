@@ -5,7 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
   <title>T_mud 武當山太極陣・糯糯 360° 巨劍格鬥實戰驗收台</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    * {
+      box-sizing: border-box; margin: 0; padding: 0;
+      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent; -webkit-user-drag: none;
+    }
+    button, .tbtn, .joy-zone {
+      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent; -webkit-user-drag: none; outline: none;
+    }
+    button { touch-action: manipulation; }
+    .tbtn, .joy-zone { touch-action: none; }
     html, body {
       width: 100%; height: 100vh; height: 100dvh; overflow: hidden;
       background: #0d1522;
@@ -499,6 +509,9 @@
     import * as THREE from './vendor/three.module.js';
     import { GLTFLoader } from './vendor/GLTFLoader.js';
     import * as SkeletonUtils from './vendor/SkeletonUtils.js';
+    document.addEventListener('selectstart', (e) => e.preventDefault());
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.addEventListener('dragstart', (e) => e.preventDefault());
     window.addEventListener('error', (ev) => {
       const st = document.getElementById('tvStatus');
       if (st) { st.style.display = 'block'; st.textContent = `畫面錯誤: ${ev.message || 'WebGL/JS'}`; }
