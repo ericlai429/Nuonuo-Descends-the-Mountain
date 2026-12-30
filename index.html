@@ -360,7 +360,7 @@
     #portraitMidDock { display: none; }
     body.portrait-tv #portraitMidDock {
       display: flex; flex-direction: column; align-items: center; gap: 10px;
-      position: fixed; left: 50%; transform: translateX(-50%);
+      position: fixed; left: 43%; transform: translateX(-50%);
       bottom: max(26px, calc(env(safe-area-inset-bottom) + 20px));
       z-index: 26; pointer-events: auto;
     }
@@ -522,7 +522,7 @@
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 150);
-    let _portraitAutoDemoApplied = false;
+    let _portraitAutoDemoApplied = false, _playerReady = false;
     function syncViewportLayout() {
       const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
       const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
@@ -533,7 +533,7 @@
       }
       document.body.classList.toggle('portrait-tv', isPortrait);
       document.body.classList.toggle('landscape-mobile', IS_MOBILE && !isPortrait);
-      if (isPortrait && (IS_MOBILE || vw <= 480) && !_portraitAutoDemoApplied && typeof player !== 'undefined') {
+      if (isPortrait && (IS_MOBILE || vw <= 480) && !_portraitAutoDemoApplied && _playerReady) {
         _portraitAutoDemoApplied = true;
         player.autoDemo = true;
         player.demoBellTimer = 15.0;
@@ -2776,6 +2776,7 @@
       e.currentTarget.classList.toggle('toggle-on', on);
       showCallout(on ? '🎵 武當古箏洞簫 BGM：已開啟（0 流量即時合成）' : '🎵 武當 BGM：已靜音');
     };
+    _playerReady = true;
     syncViewportLayout();
     const _poleR = new THREE.Vector3(-0.55, -0.65, -0.52).normalize();
     const _poleL = new THREE.Vector3(0.55, -0.65, -0.52).normalize();
