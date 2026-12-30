@@ -240,7 +240,7 @@
 
     const IN_KNIGHT_DEMO = location.pathname.includes('/knight3d_demo/');
     const ASSETS = {
-      nuonuo: IN_KNIGHT_DEMO ? './assets/models/face_lab/female_nuonuo_rigged.glb?v=mhw_master7' : './models/female_nuonuo_rigged.glb?v=mhw_master7',
+      nuonuo: IN_KNIGHT_DEMO ? './assets/models/face_lab/female_nuonuo_rigged.glb?v=mhw_master8' : './models/female_nuonuo_rigged.glb?v=mhw_master8',
       hair:   IN_KNIGHT_DEMO ? './assets/models/hair/hair_f01_nuonuo_fitted.glb' : './models/hair/hair_f01_nuonuo_fitted.glb',
       dragon: IN_KNIGHT_DEMO ? './assets/models/face_lab/q_gold_dragon_rigged.glb' : './models/q_gold_dragon_rigged.glb',
     };
@@ -698,6 +698,86 @@
       return { group: grp, bladeMat, bladeBase, bladeTip, hiltAnchor, offhandAnchor };
     }
 
+    // Procedural 512x512 Chinese Ink-Wash Taiji Texture + Full-Qi 1/8 Parabolic Sword Throw & Recall
+    function createInkTaijiTexture() {
+      const S = 512, c = document.createElement('canvas'); c.width = S; c.height = S;
+      const g = c.getContext('2d'), cx = S * 0.5, cy = S * 0.5, R = S * 0.39;
+      g.clearRect(0, 0, S, S);
+
+      // Soft outer wet-ink wash halo
+      const halo = g.createRadialGradient(cx, cy, R * 0.88, cx, cy, R * 1.24);
+      halo.addColorStop(0.0, 'rgba(15, 20, 28, 0.42)');
+      halo.addColorStop(0.55, 'rgba(20, 26, 36, 0.16)');
+      halo.addColorStop(1.0, 'rgba(15, 20, 28, 0.0)');
+      g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, R * 1.24, 0, Math.PI * 2); g.fill();
+
+      // Main Yin-Yang circle clip
+      g.save();
+      g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.clip();
+      // Yang half (ivory rice-paper mist)
+      g.fillStyle = 'rgba(241, 245, 249, 0.88)';
+      g.fillRect(0, 0, S, S);
+      // Yin half (deep sumi-e ink)
+      g.fillStyle = 'rgba(15, 20, 28, 0.90)';
+      g.beginPath();
+      g.arc(cx, cy, R, -Math.PI * 0.5, Math.PI * 0.5);
+      g.arc(cx, cy + R * 0.5, R * 0.5, Math.PI * 0.5, Math.PI * 1.5);
+      g.arc(cx, cy - R * 0.5, R * 0.5, Math.PI * 0.5, Math.PI * 1.5, true);
+      g.closePath(); g.fill();
+      // Yin eye in Yang & Yang eye in Yin
+      g.fillStyle = 'rgba(15, 20, 28, 0.92)';
+      g.beginPath(); g.arc(cx, cy - R * 0.5, R * 0.15, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(241, 245, 249, 0.92)';
+      g.beginPath(); g.arc(cx, cy + R * 0.5, R * 0.15, 0, Math.PI * 2); g.fill();
+      g.restore();
+
+      // Calligraphic dry-brush outer ring + ink-splatter droplets
+      for (let k = 0; k < 3; k++) {
+        g.strokeStyle = `rgba(12, 16, 22, ${0.72 - k * 0.18})`;
+        g.lineWidth = 6 - k * 1.5;
+        g.beginPath(); g.arc(cx + (k - 1) * 2, cy + (1 - k) * 2, R + 3 + k * 5, 0.15 * k, Math.PI * 2 - 0.1 * k); g.stroke();
+      }
+      for (let i = 0; i < 26; i++) {
+        const a = (i / 26) * Math.PI * 2 + Math.sin(i * 3.1) * 0.2;
+        const rr = R * (1.03 + (i % 4) * 0.055);
+        const rad = 2.5 + (i % 5) * 1.8;
+        g.fillStyle = `rgba(15, 20, 28, ${0.28 + (i % 3) * 0.16})`;
+        g.beginPath(); g.arc(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, rad, 0, Math.PI * 2); g.fill();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const inkTaijiState = (() => {
+      const thrownSword = buildSculpted3DGreatsword();
+      const thrownMesh = thrownSword.group;
+      thrownMesh.scale.setScalar(1.06);
+      thrownMesh.visible = false;
+      scene.add(thrownMesh);
+
+      const taijiTex = createInkTaijiTexture();
+      const taijiMat = new THREE.MeshBasicMaterial({
+        map: taijiTex, transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide,
+      });
+      // Diameter = 3.0m (2x Nuonuo's ~1.50m height)
+      const taijiMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 3.0), taijiMat);
+      taijiMesh.rotation.x = -Math.PI / 2;
+      taijiMesh.position.y = 0.028;
+      taijiMesh.visible = false;
+      scene.add(taijiMesh);
+
+      return {
+        thrownMesh, taijiMesh, taijiMat,
+        swordPhase: 'idle', // 'idle' | 'flyingOut' | 'returning'
+        startPos: new THREE.Vector3(),
+        endPos: new THREE.Vector3(),
+        flightT: 0, flightDur: 0.35,
+        returnT: 0, returnDur: 0.26,
+        taijiActive: false, taijiT: 0, taijiMaxDur: 6.0, tickTimer: 0,
+      };
+    })();
+
     // =========================================================================
     // 4. Object-Pooled VFX (Catmull-Rom Curved Ribbon Trail, Cracks, Shards, Sparks)
     // =========================================================================
@@ -793,6 +873,9 @@
       const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 1, blending: THREE.AdditiveBlending }));
       m.visible = false; scene.add(m); return { mesh: m, vel: new THREE.Vector3(), life: 0 };
     });
+    const fbTailGeo = new THREE.ConeGeometry(0.15, 0.56, 6);
+    fbTailGeo.rotateX(-Math.PI / 2);
+    fbTailGeo.translate(0, 0, -0.32);
     const fireballPool = Array.from({ length: 12 }, () => {
       const m = new THREE.Mesh(
         new THREE.SphereGeometry(0.22, 10, 8),
@@ -802,16 +885,33 @@
         new THREE.SphereGeometry(0.13, 8, 6),
         new THREE.MeshBasicMaterial({ color: 0xfef08a })
       );
-      m.add(core); m.visible = false; scene.add(m);
-      return { mesh: m, vel: new THREE.Vector3(), life: 0 };
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: fireGlowTex, color: 0xffa94d, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      glow.scale.set(0.95, 0.95, 1);
+      const tail = new THREE.Mesh(fbTailGeo, new THREE.MeshBasicMaterial({
+        color: 0xff7b1a, transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      m.add(core, glow, tail); m.visible = false; scene.add(m);
+      return { mesh: m, tail, vel: new THREE.Vector3(), life: 0, emberCD: 0 };
     });
-    const dustPool = Array.from({ length: 16 }, () => {
+    const fbEmberGeo = new THREE.BoxGeometry(0.055, 0.055, 0.055);
+    const fbEmberColors = [0xfef08a, 0xfbbf24, 0xff6b1a];
+    const fbEmberPool = Array.from({ length: 32 }, (_, idx) => {
       const m = new THREE.Mesh(
-        new THREE.SphereGeometry(0.13, 6, 5),
+        fbEmberGeo,
+        new THREE.MeshBasicMaterial({ color: fbEmberColors[idx % 3], transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      m.visible = false; scene.add(m);
+      return { mesh: m, vel: new THREE.Vector3(), life: 0, maxLife: 0.34 };
+    });
+    const dustPool = Array.from({ length: 36 }, () => {
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 6, 5),
         new THREE.MeshBasicMaterial({ color: 0xdbeafe, transparent: true, opacity: 0, depthWrite: false })
       );
       m.visible = false; scene.add(m);
-      return { mesh: m, vel: new THREE.Vector3(), life: 0, maxLife: 0.42 };
+      return { mesh: m, vel: new THREE.Vector3(), life: 0, maxLife: 2.0 };
     });
     const ringPool = Array.from({ length: 5 }, () => {
       const m = new THREE.Mesh(
@@ -822,14 +922,15 @@
       return { mesh: m, life: 0, maxLife: 0.45, maxScale: 4.0 };
     });
 
-    function spawnDust(x, z, count = 3) {
+    function spawnDust(x, z, count = 3, dur = 2.0) {
       let n = 0;
       for (const d of dustPool) {
         if (d.life <= 0 && n < count) {
-          d.mesh.position.set(x + (Math.random() - 0.5) * 0.4, 0.08, z + (Math.random() - 0.5) * 0.4);
-          d.vel.set((Math.random() - 0.5) * 1.4, 0.8 + Math.random() * 0.9, (Math.random() - 0.5) * 1.4);
-          d.mesh.scale.setScalar(0.6 + Math.random() * 0.5);
-          d.mesh.visible = true; d.life = d.maxLife; n++;
+          d.mesh.position.set(x + (Math.random() - 0.5) * 0.32, 0.06, z + (Math.random() - 0.5) * 0.32);
+          d.vel.set((Math.random() - 0.5) * 0.45, 0.25 + Math.random() * 0.35, (Math.random() - 0.5) * 0.45);
+          d.mesh.scale.setScalar(0.55 + Math.random() * 0.45);
+          d.maxLife = dur; d.life = dur;
+          d.mesh.visible = true; n++;
         }
       }
     }
@@ -1079,7 +1180,7 @@
       bone.quaternion.slerp(_qTmp, blend);
     }
 
-    function solveTwoBoneArmIK(upperName, foreName, torsoWorldQ, targetInRoot, poleDirInRoot, upperLen, foreLen, blend = 1.0) {
+    function solveTwoBoneArmIK(upperName, foreName, torsoWorldQ, qTorCum, targetInRoot, poleDirInRoot, upperLen, foreLen, blend = 1.0) {
       const ub = player.bones[upperName], fb = player.bones[foreName];
       const nRoot = player.meshRoot;
       if (!ub || !fb || !nRoot) return;
@@ -1107,7 +1208,15 @@
       const uDir = _vA.subVectors(E, S).normalize();
       const fDir = _vC.subVectors(targetInRoot, E).normalize();
 
-      const qU = new THREE.Quaternion().setFromUnitVectors(player.bindDir[upperName], uDir).multiply(player.bindWorldQ[upperName]);
+      // Rotate rest-pose arm into live torso frame FIRST, and cap shoulder swing <= 78 deg so LBS never stretches!
+      const curBindDir = player.bindDir[upperName].clone().applyQuaternion(qTorCum);
+      const curBindQ = qTorCum.clone().multiply(player.bindWorldQ[upperName]);
+      const dot = Math.max(-1, Math.min(1, curBindDir.dot(uDir)));
+      const ang = Math.acos(dot);
+      if (ang > 1.36) {
+        uDir.copy(curBindDir).lerp(uDir, 1.36 / ang).normalize();
+      }
+      const qU = new THREE.Quaternion().setFromUnitVectors(curBindDir, uDir).multiply(curBindQ);
       // Pure zero-twist elbow hinge relative to upper arm (eliminates longitudinal forearm candy-wrapper twist!)
       const qF = new THREE.Quaternion().setFromUnitVectors(uDir, fDir).multiply(qU);
 
@@ -1521,6 +1630,34 @@
       }
     }
 
+    function triggerInkTaijiThrow() {
+      const st = inkTaijiState;
+      if (st.swordPhase !== 'idle') return;
+      player.weaponMount.getWorldPosition(st.startPos);
+      let best = null, bestD = 999;
+      for (const d of dragons) {
+        if (d.aiState === 'dead') continue;
+        const dist = d.pos.distanceTo(player.pos);
+        if (dist < bestD) { bestD = dist; best = d; }
+      }
+      if (best) {
+        st.endPos.set(best.pos.x, 0.0, best.pos.z);
+      } else {
+        st.endPos.set(player.pos.x + Math.sin(player.yaw) * 5.2, 0.0, player.pos.z + Math.cos(player.yaw) * 5.2);
+      }
+      const dist = Math.max(1.5, st.startPos.distanceTo(st.endPos));
+      // 1.5x spinDrag flight speed (~15.8 m/s)
+      st.flightDur = Math.max(0.24, Math.min(0.65, dist / 15.8));
+      st.flightT = 0;
+      st.swordPhase = 'flyingOut';
+      player.sword.group.visible = false;
+      st.thrownMesh.position.copy(st.startPos);
+      st.thrownMesh.visible = true;
+      SFX.slash(true);
+      showCallout('墨韻太極・拋物飛劍！（滿氣 1/8 觸發）');
+    }
+    window.__triggerInkTaijiDemo = triggerInkTaijiThrow;
+
     function startMove(name) {
       const m = MOVE_META[name]; if (!m) return;
       SFX.unlock();
@@ -1531,6 +1668,12 @@
         if (ub) { ub.style.background = '#ef4444'; setTimeout(() => { ub.style.background = ''; }, 240); }
         qiDonutMat.uniforms.uFlash.value = 1.0;
         return;
+      }
+      // Full-Qi 1/8 chance to launch parabolic greatsword -> Ink-Wash Taiji zone + rapid recall
+      if (player.ultGauge >= 99.5 && inkTaijiState.swordPhase === 'idle' &&
+          ['light', 'comboA', 'comboB', 'comboC', 'chargeLight', 'counter', 'chargeUlt', 'comboUlt', 'spinDrag'].includes(name) &&
+          Math.random() < 0.125) {
+        triggerInkTaijiThrow();
       }
       if (cost > 0) player.ultGauge = Math.max(0, player.ultGauge - cost);
       if (name !== 'roll') faceNearestDragon();
@@ -1866,22 +2009,22 @@
         const hiltTarget = player.sword.hiltAnchor.getWorldPosition(new THREE.Vector3());
         nRoot.worldToLocal(hiltTarget);
         const poleR = _poleR.clone().applyQuaternion(qTorCum);
-        solveTwoBoneArmIK('rightUpperArm', 'rightForearm', qTorWorld, hiltTarget, poleR, player.armLen.ru, player.armLen.rf, 1.0);
+        solveTwoBoneArmIK('rightUpperArm', 'rightForearm', qTorWorld, qTorCum, hiltTarget, poleR, player.armLen.ru, player.armLen.rf, 1.0);
 
         const twoHanded = !(s === 'idle' || s === 'move' || s === 'roll' || !player.onGround) || (s === 'spinDrag') || (s === 'evade');
         if (twoHanded) {
           const leftTarget = player.sword.offhandAnchor.getWorldPosition(new THREE.Vector3());
           nRoot.worldToLocal(leftTarget);
           const poleL = _poleL.clone().applyQuaternion(qTorCum);
-          solveTwoBoneArmIK('leftUpperArm', 'leftForearm', qTorWorld, leftTarget, poleL, player.armLen.lu, player.armLen.lf, 1.0);
+          solveTwoBoneArmIK('leftUpperArm', 'leftForearm', qTorWorld, qTorCum, leftTarget, poleL, player.armLen.lu, player.armLen.lf, 1.0);
         } else if (b.leftUpperArm && b.leftForearm) {
-          // Relaxed natural character-space swing on free left arm (zero IK elbow crush!)
+          // Relaxed natural character-space swing on free left arm (chaining qDelta1 so elbow never flips!)
           const st = s === 'move' ? Math.sin(player.walkPhase) : Math.sin(t * 1.9) * 0.12;
-          _eul.set(0.18 - st * 0.42, 0.05, 0.22, 'YXZ');
-          const qLUWorld = qTorCum.clone().multiply(new THREE.Quaternion().setFromEuler(_eul)).multiply(bq.leftUpperArm);
+          const qDelta1 = new THREE.Quaternion().setFromEuler(_eul.set(0.08 - st * 0.35, 0.0, 0.16, 'YXZ'));
+          const qLUWorld = qTorCum.clone().multiply(qDelta1).multiply(bq.leftUpperArm);
           setBoneWorldQ(b.leftUpperArm, qTorWorld, qLUWorld, 1.0);
-          _eul.set(-0.22, 0.0, 0.0, 'YXZ');
-          const qLFWorld = qTorCum.clone().multiply(new THREE.Quaternion().setFromEuler(_eul)).multiply(bq.leftForearm);
+          const qDelta2 = new THREE.Quaternion().setFromEuler(_eul.set(-0.14, 0.0, 0.0, 'YXZ'));
+          const qLFWorld = qTorCum.clone().multiply(qDelta1).multiply(qDelta2).multiply(bq.leftForearm);
           setBoneWorldQ(b.leftForearm, qLUWorld, qLFWorld, 1.0);
         }
 
@@ -2133,7 +2276,7 @@
       const hiltTarget = player.sword.hiltAnchor.getWorldPosition(new THREE.Vector3());
       nRoot.worldToLocal(hiltTarget);
       const poleR = _poleR.clone().applyQuaternion(qTorCum);
-      solveTwoBoneArmIK('rightUpperArm', 'rightForearm', qTorWorld, hiltTarget, poleR, player.armLen.ru, player.armLen.rf, 0.72);
+      solveTwoBoneArmIK('rightUpperArm', 'rightForearm', qTorWorld, qTorCum, hiltTarget, poleR, player.armLen.ru, player.armLen.rf, 0.72);
 
       let leftTarget;
       if (twoHanded) {
@@ -2144,7 +2287,7 @@
         leftTarget.y += hipDrop;
       }
       const poleL = _poleL.clone().applyQuaternion(qTorCum);
-      solveTwoBoneArmIK('leftUpperArm', 'leftForearm', qTorWorld, leftTarget, poleL, player.armLen.lu, player.armLen.lf, 0.72);
+      solveTwoBoneArmIK('leftUpperArm', 'leftForearm', qTorWorld, qTorCum, leftTarget, poleL, player.armLen.lu, player.armLen.lf, 0.72);
 
       player.sword.bladeMat.emissive.setHex(
         player.chargeTier === 3 ? 0xef4444 : (player.chargeTier === 2 ? 0xf59e0b : (player.chargeTier === 1 ? 0x38bdf8 : 0x000000))
@@ -2222,11 +2365,11 @@
             player.yaw = Math.atan2(dir.x, dir.z);
             player.state = 'move';
         player.dustCD -= rawDt;
-        if (player.isSprinting && player.dustCD <= 0) {
-          player.dustCD = 0.16;
-          spawnDust(player.pos.x, player.pos.z, 2);
+        if (player.dustCD <= 0) {
+          player.dustCD = 0.11;
           player.sword.bladeTip.getWorldPosition(tmpTip);
-          spawnSparks(tmpTip.x, 0.08, tmpTip.z, 0xfde047, 2);
+          spawnDust(tmpTip.x, tmpTip.z, 1, 2.0);
+          if (player.isSprinting) spawnSparks(tmpTip.x, 0.08, tmpTip.z, 0xfde047, 2);
         }
           } else {
             const rawSeq = ['comboA', 'comboB', 'comboC', 'chargeUlt', 'roll', 'chargeLight', 'evade', 'comboUlt', 'spinDrag'];
@@ -2265,11 +2408,11 @@
         player.turnLean += (Math.max(-0.22, Math.min(0.22, dYaw * 0.45)) - player.turnLean) * Math.min(1, dt * 10.0);
         player.state = 'move';
         player.dustCD -= rawDt;
-        if (player.isSprinting && player.dustCD <= 0) {
-          player.dustCD = 0.16;
-          spawnDust(player.pos.x, player.pos.z, 2);
+        if (player.dustCD <= 0) {
+          player.dustCD = 0.11;
           player.sword.bladeTip.getWorldPosition(tmpTip);
-          spawnSparks(tmpTip.x, 0.08, tmpTip.z, 0xfde047, 2);
+          spawnDust(tmpTip.x, tmpTip.z, 1, 2.0);
+          if (player.isSprinting) spawnSparks(tmpTip.x, 0.08, tmpTip.z, 0xfde047, 2);
         }
       } else if (player.state === 'move' && !player.autoDemo) {
         player.state = 'idle'; player.moveDur = 0; player.isSprinting = false;
@@ -2667,6 +2810,22 @@
           fb.life -= dt;
           fb.mesh.position.addScaledVector(fb.vel, dt);
           fb.mesh.scale.setScalar(0.9 + Math.sin(t * 24) * 0.15);
+          fb.mesh.rotation.y = Math.atan2(fb.vel.x, fb.vel.z);
+          if (fb.tail) fb.tail.scale.set(1, 1, 0.85 + Math.sin(t * 32) * 0.25);
+          fb.emberCD -= dt;
+          if (fb.emberCD <= 0) {
+            fb.emberCD = 0.045;
+            const em = fbEmberPool.find(e => e.life <= 0);
+            if (em) {
+              em.mesh.position.set(
+                fb.mesh.position.x + (Math.random() - 0.5) * 0.18,
+                fb.mesh.position.y + (Math.random() - 0.5) * 0.18,
+                fb.mesh.position.z + (Math.random() - 0.5) * 0.18
+              );
+              em.vel.set((Math.random() - 0.5) * 0.8 - fb.vel.x * 0.12, 0.9 + Math.random() * 1.1, (Math.random() - 0.5) * 0.8 - fb.vel.z * 0.12);
+              em.life = em.maxLife; em.mesh.visible = true;
+            }
+          }
           if (fb.mesh.position.y < 0.25) fb.mesh.position.y = 0.25;
           const fDist = Math.hypot(fb.mesh.position.x - player.pos.x, fb.mesh.position.z - player.pos.z);
           if (fDist < 0.85 && Math.abs(fb.mesh.position.y - (player.pos.y + 0.75)) < 0.95) {
@@ -2686,12 +2845,21 @@
           if (fb.life <= 0) fb.mesh.visible = false;
         }
       }
+      for (const em of fbEmberPool) {
+        if (em.life > 0) {
+          em.life -= rawDt;
+          em.mesh.position.addScaledVector(em.vel, rawDt);
+          em.mesh.scale.setScalar(Math.max(0.2, em.life / em.maxLife));
+          em.mesh.material.opacity = Math.max(0, (em.life / em.maxLife) * 0.95);
+          if (em.life <= 0) em.mesh.visible = false;
+        }
+      }
       for (const d of dustPool) {
         if (d.life > 0) {
           d.life -= rawDt;
           d.mesh.position.addScaledVector(d.vel, rawDt);
-          d.mesh.scale.multiplyScalar(1.0 + rawDt * 1.6);
-          d.mesh.material.opacity = Math.max(0, (d.life / d.maxLife) * 0.48);
+          d.mesh.scale.multiplyScalar(1.0 + rawDt * 0.45);
+          d.mesh.material.opacity = Math.max(0, (d.life / d.maxLife) * 0.42);
           if (d.life <= 0) d.mesh.visible = false;
         }
       }
@@ -2757,6 +2925,88 @@
         if (xiaobai.timer <= 0) {
           xiaobai.root.visible = false;
           spawnSparks(xiaobai.pos.x, xiaobai.isDabai ? 1.2 : 0.5, xiaobai.pos.z, 0xfde047, 10);
+        }
+      }
+
+      // Full-Qi 1/8 Parabolic Sword Throw -> Instant Ink-Wash Taiji Zone -> Rapid Recall to Hand
+      if (inkTaijiState.swordPhase === 'flyingOut') {
+        const st = inkTaijiState;
+        st.flightT += rawDt;
+        const u = Math.min(1, st.flightT / st.flightDur);
+        const arcH = Math.max(1.8, st.startPos.distanceTo(st.endPos) * 0.32);
+        st.thrownMesh.position.lerpVectors(st.startPos, st.endPos, u);
+        st.thrownMesh.position.y += 4 * u * (1 - u) * arcH;
+        const dirYaw = Math.atan2(st.endPos.x - st.startPos.x, st.endPos.z - st.startPos.z);
+        st.thrownMesh.rotation.set(u * Math.PI * 3.0, dirYaw, 0.25);
+        if (Math.random() < 0.65) spawnSparks(st.thrownMesh.position.x, st.thrownMesh.position.y, st.thrownMesh.position.z, 0x334155, 1);
+
+        if (u >= 1) {
+          // Landing impact + Instant 2x-height (3.0m) Ink-Wash Taiji Spawn + Immediate Rapid Recall!
+          SFX.crack(); camShake = 0.24; triggerImpactFlash();
+          spawnGroundCrack(st.endPos.x, st.endPos.z, 1.3);
+          spawnShockwaveRing(st.endPos.x, st.endPos.z, 0x1e293b, 4.2);
+          spawnShockwaveRing(st.endPos.x, st.endPos.z, 0xfde047, 3.4);
+          spawnSparks(st.endPos.x, 0.35, st.endPos.z, 0xfef08a, 18);
+
+          st.taijiMesh.position.set(st.endPos.x, 0.028, st.endPos.z);
+          st.taijiMesh.visible = true;
+          st.taijiActive = true;
+          st.taijiT = 0;
+          st.tickTimer = 0.01;
+
+          st.swordPhase = 'returning';
+          st.returnT = 0;
+        }
+      } else if (inkTaijiState.swordPhase === 'returning') {
+        const st = inkTaijiState;
+        st.returnT += rawDt;
+        const u = Math.min(1, st.returnT / st.returnDur);
+        const ease = 1 - Math.pow(1 - u, 2);
+        player.weaponMount.getWorldPosition(tmpBase);
+        st.thrownMesh.position.lerpVectors(st.endPos, tmpBase, ease);
+        st.thrownMesh.position.y += Math.sin(u * Math.PI) * 0.65;
+        st.thrownMesh.rotation.set(-u * Math.PI * 2.5, player.yaw, 0.15);
+        if (u >= 1) {
+          st.thrownMesh.visible = false;
+          player.sword.group.visible = true;
+          st.swordPhase = 'idle';
+          spawnSparks(tmpBase.x, tmpBase.y, tmpBase.z, 0xfde047, 8);
+        }
+      }
+
+      if (inkTaijiState.taijiActive) {
+        const st = inkTaijiState;
+        st.taijiT += dt;
+        // 1 full revolution every 2.5 seconds
+        st.taijiMesh.rotation.z -= ((Math.PI * 2) / 2.5) * dt;
+        const fadeIn = Math.min(1, st.taijiT / 0.25);
+        const fadeOut = st.taijiT > 5.4 ? Math.max(0, (st.taijiMaxDur - st.taijiT) / 0.6) : 1.0;
+        st.taijiMat.opacity = 0.92 * fadeIn * fadeOut;
+        st.taijiMesh.scale.setScalar(0.75 + 0.25 * fadeIn);
+
+        st.tickTimer -= dt;
+        if (st.tickTimer <= 0) {
+          st.tickTimer = 0.8; // Every 0.8s deal 50% base dmg (16)
+          let hitAny = false;
+          for (const d of dragons) {
+            if (d.aiState === 'dead') continue;
+            const dDist = Math.hypot(d.pos.x - st.taijiMesh.position.x, d.pos.z - st.taijiMesh.position.z);
+            if (dDist <= 1.50 + d.hurtR) {
+              hitAny = true;
+              const inkDmg = 16;
+              d.hp = Math.max(0, d.hp - inkDmg);
+              d.hitFlash = 0.14;
+              spawnSparks(d.pos.x, 0.75, d.pos.z, 0x94a3b8, 6);
+              spawnFloatingText(d.pos.x, 1.75, d.pos.z, `太極墨傷 -${inkDmg}`, '#cbd5e1', 0.95);
+              if (d.hp <= 0) { d.aiState = 'dead'; d.aiT = 0; player.kills++; }
+            }
+          }
+          if (hitAny) SFX.hit(false);
+        }
+
+        if (st.taijiT >= st.taijiMaxDur) {
+          st.taijiActive = false;
+          st.taijiMesh.visible = false;
         }
       }
 
