@@ -2175,7 +2175,7 @@
       st.thrownMesh.position.copy(st.startPos);
       st.thrownMesh.visible = true;
       SFX.slash(true);
-      showCallout('墨韻太極・拋物飛劍！（滿氣 1/8 觸發）');
+      showCallout('墨韻太極・拋物飛劍！（滿氣 25% 觸發）');
     }
     window.__triggerInkTaijiDemo = triggerInkTaijiThrow;
 
@@ -2193,7 +2193,7 @@
       // Full-Qi 1/8 chance to launch parabolic greatsword -> Ink-Wash Taiji zone + rapid recall
       if (player.ultGauge >= 99.5 && inkTaijiState.swordPhase === 'idle' &&
           ['light', 'comboA', 'comboB', 'comboC', 'chargeLight', 'counter', 'chargeUlt', 'comboUlt', 'spinDrag'].includes(name) &&
-          Math.random() < 0.125) {
+          Math.random() < 0.25) {
         triggerInkTaijiThrow();
       }
       if (name === 'roll' && player.rollCooldown > 0) {
@@ -3258,7 +3258,7 @@
         player.fullQiCheckT += rawDt;
         if (player.fullQiCheckT >= 1.0) {
           player.fullQiCheckT = 0;
-          if (Math.random() < 0.125) triggerInkTaijiThrow();
+          if (Math.random() < 0.25) triggerInkTaijiThrow();
         }
       } else {
         player.fullQiCheckT = 0;
