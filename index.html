@@ -183,7 +183,7 @@
     <div class="status-box">
       <div class="brand">武當太極陣・糯糯 360° 巨劍</div>
       <div class="bar-wrap">HP <div class="bar-bg"><div class="bar-hp" id="hpBar"></div></div></div>
-      <div class="bar-wrap">氣 <div class="bar-bg"><div class="bar-ult" id="ultBar"></div></div><span id="qiText" style="font-size:11px;color:#fde047;margin-left:4px;">40/100</span></div>
+      <div class="bar-wrap">氣力 <div class="bar-bg"><div class="bar-ult" id="ultBar"></div></div><span id="qiText" style="font-size:11px;font-weight:700;color:#fde047;margin-left:4px;">40/100</span></div>
       <span class="score-pill" id="scorePill">擊破: 0 ｜ 招架: 0</span>
     </div>
     <div class="group">
@@ -210,17 +210,17 @@
   </div>
 
   <div class="bottom-strip" id="quickMoves">
-    <button data-mv="evade">① 閃躲</button>
-    <button data-mv="roll">② 翻滾</button>
+    <button data-mv="evade">① 鐵山靠(氣12)</button>
+    <button data-mv="roll">② 翻滾(氣12)</button>
     <button data-mv="parry">③ 招架</button>
     <button data-mv="guard">④ 格擋</button>
     <button data-mv="counter">⑤ 反擊</button>
     <button data-mv="light">⑥ 小招</button>
-    <button data-mv="chargeLight">⑦ 聚氣小招</button>
+    <button data-mv="chargeLight">⑦ 聚氣小招(氣20)</button>
     <button data-mv="comboABC">⑧ 組合技ABC</button>
-    <button data-mv="chargeUlt">⑨ 聚氣大招(子彈時間)</button>
-    <button data-mv="comboUlt">⑩ 連段ABC大招</button>
-    <button data-mv="spinDrag">⑪ 旋風拖劍斬</button>
+    <button data-mv="chargeUlt">⑨ 真蓄力斬(氣65)</button>
+    <button data-mv="comboUlt">⑩ 連段大招(氣60)</button>
+    <button data-mv="spinDrag">⑪ 旋風拖劍斬(氣45)</button>
     <button data-mv="bell">🔔 小銅鈴</button>
     <div class="pc-hint">PC：WASD 走位｜Shift+WASD 衝刺跑／雙擊 Shift 翻滾｜左鍵(連點ABC / 長按蓄力)｜右鍵(拖曳轉視角 / 點擊格擋招架)｜Space 快落跳｜E 大招｜F 旋風拖劍斬｜Q 銅鈴</div>
   </div>
@@ -240,7 +240,7 @@
 
     const IN_KNIGHT_DEMO = location.pathname.includes('/knight3d_demo/');
     const ASSETS = {
-      nuonuo: IN_KNIGHT_DEMO ? './assets/models/face_lab/female_nuonuo_rigged.glb?v=mhw_master5' : './models/female_nuonuo_rigged.glb?v=mhw_master5',
+      nuonuo: IN_KNIGHT_DEMO ? './assets/models/face_lab/female_nuonuo_rigged.glb?v=mhw_master6' : './models/female_nuonuo_rigged.glb?v=mhw_master6',
       hair:   IN_KNIGHT_DEMO ? './assets/models/hair/hair_f01_nuonuo_fitted.glb' : './models/hair/hair_f01_nuonuo_fitted.glb',
       dragon: IN_KNIGHT_DEMO ? './assets/models/face_lab/q_gold_dragon_rigged.glb' : './models/q_gold_dragon_rigged.glb',
     };
@@ -1346,7 +1346,7 @@
     }
 
     const MOVE_META = {
-      evade:       { label: '① 鐵山靠・肩撞 (Tackle)', dur: 0.36, active: [0, 0], dmg: 0, kb: 0, lunge: 6.5, cost: 12 },
+      evade:       { label: '① 鐵山靠・劍身頂撞 (擊退1米)', dur: 0.44, active: [0.10, 0.30], dmg: 18, kb: 6.2, hitstop: 0.065, lunge: 5.5, cost: 12 },
       roll:        { label: '② 翻滾 (空中前滾翻)', dur: 0.48, active: [0, 0], dmg: 0, kb: 0, lunge: 0, cost: 12 },
       guard:       { label: '④ 巨劍格擋 (Guard)', dur: 0.44, active: [0, 0], dmg: 0, kb: 0, lunge: 0, cost: 0 },
       parry:       { label: '③ 精準招架！', dur: 0.36, active: [0, 0], dmg: 0, kb: 0, lunge: 0, cost: 0 },
@@ -1402,7 +1402,7 @@
         return;
       }
       if (cost > 0) player.ultGauge = Math.max(0, player.ultGauge - cost);
-      if (name !== 'evade' && name !== 'roll') faceNearestDragon();
+      if (name !== 'roll') faceNearestDragon();
       player.state = name; player.stateT = 0; player.stateDur = m.dur; player.hitSet.clear();
       showCallout(m.label);
 
@@ -1679,6 +1679,7 @@
 
       // Ribbon color per move
       if (s === 'light') ribbonMat.color.setHex(0x7dd3fc);
+      else if (s === 'evade') ribbonMat.color.setHex(0x93c5fd);
       else if (s === 'comboA' || s === 'chargeUlt' || s === 'comboUlt') ribbonMat.color.setHex(0xfde047);
       else if (s === 'comboB') ribbonMat.color.setHex(0xfbbf24);
       else if (s === 'comboC' || s === 'chargeLight') ribbonMat.color.setHex(s === 'chargeLight' ? 0xf87171 : 0xfb923c);
@@ -1736,7 +1737,7 @@
         const poleR = _poleR.clone().applyQuaternion(qTorCum);
         solveTwoBoneArmIK('rightUpperArm', 'rightForearm', qTorWorld, hiltTarget, poleR, player.armLen.ru, player.armLen.rf, 1.0);
 
-        const twoHanded = !(s === 'idle' || s === 'move' || s === 'evade' || s === 'roll' || !player.onGround) || (s === 'spinDrag');
+        const twoHanded = !(s === 'idle' || s === 'move' || s === 'roll' || !player.onGround) || (s === 'spinDrag') || (s === 'evade');
         let leftTarget;
         if (twoHanded) {
           leftTarget = player.sword.offhandAnchor.getWorldPosition(new THREE.Vector3());
@@ -2338,20 +2339,29 @@
         for (const d of dragons) {
           if (d.aiState === 'dead' || player.hitSet.has(d.id)) continue;
           const dCenter = new THREE.Vector3(d.pos.x, 0.85, d.pos.z);
-          if (distPointToSeg(dCenter, tmpBase, tmpTip) <= d.hurtR + 0.40) {
+          const ramHit = (player.state === 'evade') && (d.pos.distanceTo(player.pos) <= 1.95);
+          if (ramHit || distPointToSeg(dCenter, tmpBase, tmpTip) <= d.hurtR + 0.40) {
             player.hitSet.add(d.id);
-            const isCrit = meta.dmg >= 45 || (player.pos.clone().sub(d.pos).normalize().dot(new THREE.Vector3(Math.sin(d.yaw), 0, Math.cos(d.yaw))) > 0.35);
+            const isEvade = player.state === 'evade';
+            const isCrit = !isEvade && (meta.dmg >= 45 || (player.pos.clone().sub(d.pos).normalize().dot(new THREE.Vector3(Math.sin(d.yaw), 0, Math.cos(d.yaw))) > 0.35));
             const finalDmg = Math.round(meta.dmg * (isCrit ? 1.35 : 1.0));
             d.hp = Math.max(0, d.hp - finalDmg); d.hitFlash = 0.20;
-            d.dizzyT = finalDmg >= 45 ? 1.5 : 0.7;
+            d.dizzyT = isEvade ? 0.7 : (finalDmg >= 45 ? 1.5 : 0.7);
             const kDir = new THREE.Vector3().subVectors(d.pos, player.pos).setY(0).normalize();
-            d.knockVel.copy(kDir).multiplyScalar(meta.kb);
-            hitstopT = meta.hitstop || 0.06; camShake = Math.max(camShake, finalDmg >= 45 ? 0.16 : 0.07);
+            if (isEvade) {
+              d.pos.addScaledVector(kDir, 1.0); // Immediate 1-meter knockback!
+              d.knockVel.copy(kDir).multiplyScalar(4.2);
+              spawnShockwaveRing(d.pos.x, d.pos.z, 0x60a5fa, 2.8);
+              spawnFloatingText(d.pos.x, 1.85, d.pos.z, `鐵山靠! -${finalDmg}`, '#60a5fa', 1.15);
+            } else {
+              d.knockVel.copy(kDir).multiplyScalar(meta.kb);
+              spawnFloatingText(d.pos.x, 1.85, d.pos.z, isCrit ? `CRIT! -${finalDmg}` : `-${finalDmg}`, isCrit ? '#fb923c' : '#fef08a', isCrit ? 1.25 : 1.0);
+            }
+            hitstopT = meta.hitstop || 0.06; camShake = Math.max(camShake, isEvade ? 0.12 : (finalDmg >= 45 ? 0.16 : 0.07));
             const qiGain = (meta.cost > 0) ? 0 : ((player.state === 'comboC' || player.state === 'counter') ? 20 : 14);
             if (qiGain > 0) player.ultGauge = Math.min(100, player.ultGauge + qiGain);
-            SFX.hit(finalDmg >= 45);
-            spawnSparks(d.pos.x, 0.95, d.pos.z, isCrit ? 0xef4444 : 0xfef08a, 10);
-            spawnFloatingText(d.pos.x, 1.85, d.pos.z, isCrit ? `CRIT! -${finalDmg}` : `-${finalDmg}`, isCrit ? '#fb923c' : '#fef08a', isCrit ? 1.25 : 1.0);
+            SFX.hit(finalDmg >= 45 || isEvade);
+            spawnSparks(d.pos.x, 0.95, d.pos.z, isEvade ? 0x60a5fa : (isCrit ? 0xef4444 : 0xfef08a), 10);
             if (finalDmg >= 45) spawnShockwaveRing(d.pos.x, d.pos.z, ribbonMat.color.getHex(), 3.2);
             if (d.hp <= 0) { d.aiState = 'dead'; d.aiT = 0; player.kills++; }
           }
