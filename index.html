@@ -21,7 +21,6 @@
       cursor: crosshair;
     }
 
-    /* Cinema Letterbox Bars for Bullet-Time Ultimate */
     .cinema-bar {
       position: fixed; left: 0; right: 0; height: 0;
       background: #05070c;
@@ -31,26 +30,15 @@
     }
     .cinema-bar.top { top: 0; }
     .cinema-bar.bot { bottom: 0; }
-    body.bullet-time .cinema-bar { height: 11dvh; }
+    body.bullet-time .cinema-bar { height: 10dvh; }
 
-    /* Off-screen Threat Arc */
-    #threatOverlay {
-      position: fixed; inset: 0;
-      pointer-events: none;
-      z-index: 16;
-    }
-    .threat-edge {
-      position: fixed;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.12s;
-    }
+    #threatOverlay { position: fixed; inset: 0; pointer-events: none; z-index: 16; }
+    .threat-edge { position: fixed; pointer-events: none; opacity: 0; transition: opacity 0.12s; }
     .threat-edge.left  { left: 0; top: 15%; bottom: 15%; width: 22px; background: linear-gradient(90deg, rgba(239,68,68,0.85), transparent); }
     .threat-edge.right { right: 0; top: 15%; bottom: 15%; width: 22px; background: linear-gradient(270deg, rgba(239,68,68,0.85), transparent); }
     .threat-edge.back  { bottom: 0; left: 15%; right: 15%; height: 22px; background: linear-gradient(0deg, rgba(239,68,68,0.85), transparent); }
     .threat-edge.on { opacity: 1; }
 
-    /* Top HUD */
     .topbar {
       position: fixed;
       top: max(8px, env(safe-area-inset-top));
@@ -63,7 +51,9 @@
       border-radius: 10px;
       backdrop-filter: blur(8px);
       z-index: 25;
+      transition: top 0.2s;
     }
+    body.bullet-time .topbar { opacity: 0; pointer-events: none; }
     .status-box { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .brand { font-size: 13px; font-weight: 700; color: #f6d57a; }
     .bar-wrap { display: flex; align-items: center; gap: 5px; font-size: 11px; }
@@ -91,28 +81,26 @@
     button.active { background: #c88f28; border-color: #fde68a; color: #111522; font-weight: 700; }
     button.toggle-on { background: #1e4b3a; border-color: #6ee7b7; color: #d1fae5; font-weight: 700; }
 
-    /* Center Move Callout */
     #moveCallout {
       position: fixed;
-      top: max(68px, calc(env(safe-area-inset-top) + 58px));
+      top: max(62px, 10.6dvh);
       left: 50%; transform: translateX(-50%);
-      padding: 4px 14px;
+      padding: 5px 16px;
       border-radius: 999px;
-      background: rgba(10, 15, 28, 0.78);
-      border: 1px solid rgba(253, 224, 71, 0.45);
+      background: rgba(10, 15, 28, 0.85);
+      border: 1px solid rgba(253, 224, 71, 0.55);
       color: #fef08a;
-      font-size: 13px;
+      font-size: 13.5px;
       font-weight: 700;
       letter-spacing: 0.6px;
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.14s;
-      z-index: 22;
+      z-index: 35;
       white-space: nowrap;
     }
     #moveCallout.show { opacity: 1; }
 
-    /* Bottom 10-Move Quick Strip + PC Help */
     .bottom-strip {
       position: fixed;
       bottom: max(8px, env(safe-area-inset-bottom));
@@ -120,24 +108,17 @@
       display: flex; flex-wrap: wrap; justify-content: center; gap: 4px;
       max-width: 96vw;
       padding: 5px 8px;
-      background: rgba(10, 14, 24, 0.80);
+      background: rgba(10, 14, 24, 0.82);
       border: 1px solid rgba(148, 163, 184, 0.24);
       border-radius: 10px;
-      z-index: 20;
+      z-index: 25;
+      transition: opacity 0.2s;
     }
+    body.bullet-time .bottom-strip { opacity: 0; pointer-events: none; }
     .bottom-strip button { padding: 4px 7px; font-size: 10.5px; }
-    .pc-hint {
-      width: 100%; text-align: center;
-      font-size: 10px; color: #94a3b8; margin-top: 2px;
-    }
+    .pc-hint { width: 100%; text-align: center; font-size: 10px; color: #94a3b8; margin-top: 2px; }
 
-    /* Mobile Touch Controls (shown on touch devices or toggled) */
-    #touchControls {
-      display: none;
-      position: fixed; inset: 0;
-      pointer-events: none;
-      z-index: 24;
-    }
+    #touchControls { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 24; }
     #touchControls.visible { display: block; }
     .joy-zone {
       position: fixed;
@@ -147,35 +128,23 @@
       border-radius: 50%;
       background: rgba(15, 23, 42, 0.42);
       border: 2px solid rgba(246, 213, 122, 0.45);
-      pointer-events: auto;
-      touch-action: none;
+      pointer-events: auto; touch-action: none;
     }
     .joy-knob {
       position: absolute; left: 50%; top: 50%;
-      width: 44px; height: 44px;
-      margin-left: -22px; margin-top: -22px;
-      border-radius: 50%;
-      background: rgba(253, 224, 71, 0.82);
-      border: 2px solid #fff;
+      width: 44px; height: 44px; margin-left: -22px; margin-top: -22px;
+      border-radius: 50%; background: rgba(253, 224, 71, 0.82); border: 2px solid #fff;
     }
     .pad-right {
       position: fixed;
       right: max(12px, env(safe-area-inset-right));
       bottom: max(58px, calc(env(safe-area-inset-bottom) + 50px));
-      display: grid;
-      grid-template-columns: repeat(3, 52px);
-      gap: 7px;
-      pointer-events: auto;
+      display: grid; grid-template-columns: repeat(3, 52px); gap: 7px; pointer-events: auto;
     }
     .tbtn {
-      height: 52px; width: 52px;
-      border-radius: 50%;
-      font-size: 11px; font-weight: 700;
+      height: 52px; width: 52px; border-radius: 50%; font-size: 11px; font-weight: 700;
       display: flex; align-items: center; justify-content: center; text-align: center;
-      background: rgba(15, 23, 42, 0.72);
-      border: 2px solid rgba(148, 163, 184, 0.55);
-      color: #f8fafc;
-      padding: 2px;
+      background: rgba(15, 23, 42, 0.72); border: 2px solid rgba(148, 163, 184, 0.55); color: #f8fafc; padding: 2px;
     }
     .tbtn.atk  { border-color: #f87171; background: rgba(127, 29, 29, 0.75); }
     .tbtn.ult  { border-color: #fde047; background: rgba(146, 64, 14, 0.82); color: #fef08a; }
@@ -244,7 +213,7 @@
     <button data-mv="chargeUlt">⑨ 聚氣大招(子彈時間)</button>
     <button data-mv="comboUlt">⑩ 連段ABC大招</button>
     <button data-mv="bell">🔔 小銅鈴</button>
-    <div class="pc-hint">PC：WASD 走位｜左鍵(連點ABC / 長按蓄力)｜右鍵(按住格擋 / 紅光瞬點招架 / 成功接左鍵反擊)｜Shift(短閃 / 雙擊翻滾)｜Space 快落跳｜E 或 左右鍵齊按 大招｜Q 銅鈴｜拖曳旋轉鏡頭</div>
+    <div class="pc-hint">PC：WASD 走位｜Shift+WASD 衝刺跑／雙擊 Shift 翻滾｜左鍵(連點ABC / 長按蓄力)｜右鍵(拖曳轉視角 / 點擊格擋招架)｜Space 快落跳｜E 大招｜Q 銅鈴</div>
   </div>
 
   <script type="importmap">
@@ -258,13 +227,13 @@
   <script type="module">
     import * as THREE from 'three';
     import { GLTFLoader } from './vendor/GLTFLoader.js';
+    import * as SkeletonUtils from './vendor/SkeletonUtils.js';
 
-    // Auto-detect asset paths (works both in /knight3d_demo/ and standalone Vercel /nuonuo_360/ bundle)
     const IN_KNIGHT_DEMO = location.pathname.includes('/knight3d_demo/');
     const ASSETS = {
-      nuonuo: IN_KNIGHT_DEMO ? './assets/models/face_lab/female_nuonuo_hybrid.glb' : './models/female_nuonuo_hybrid.glb',
-      hair:   IN_KNIGHT_DEMO ? './assets/models/hair/hair_f01_nuonuo_fitted.glb' : './models/hair_f01_nuonuo_fitted.glb',
-      dragon: IN_KNIGHT_DEMO ? '../boss3d_stage/q_gold_dragon_3d.glb?v=2' : './models/q_gold_dragon_3d.glb',
+      nuonuo: IN_KNIGHT_DEMO ? './assets/models/face_lab/female_nuonuo_rigged.glb' : './models/female_nuonuo_rigged.glb',
+      hair:   IN_KNIGHT_DEMO ? './assets/models/hair/hair_f01_nuonuo_fitted.glb' : './models/hair/hair_f01_nuonuo_fitted.glb',
+      dragon: IN_KNIGHT_DEMO ? './assets/models/face_lab/q_gold_dragon_rigged.glb' : './models/q_gold_dragon_rigged.glb',
     };
 
     const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || ('ontouchstart' in window && window.innerWidth < 1024);
@@ -285,7 +254,7 @@
     const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 150);
 
     // =========================================================================
-    // 1. Web Audio Procedural Combat SFX (Zero External Audio Files, iPhone Safe)
+    // 1. Web Audio Procedural Combat SFX
     // =========================================================================
     const SFX = (() => {
       let ctx = null;
@@ -297,52 +266,46 @@
         if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
         return ctx;
       }
-      function tone(freq0, freq1, dur, type = 'triangle', gainPeak = 0.14) {
-        const c = ensure();
-        if (!c) return;
-        const now = c.currentTime;
-        const osc = c.createOscillator();
-        const g = c.createGain();
+      function tone(f0, f1, dur, type = 'triangle', gainPeak = 0.14) {
+        const c = ensure(); if (!c) return;
+        const now = c.currentTime, osc = c.createOscillator(), g = c.createGain();
         osc.type = type;
-        osc.frequency.setValueAtTime(freq0, now);
-        osc.frequency.exponentialRampToValueAtTime(Math.max(25, freq1), now + dur);
+        osc.frequency.setValueAtTime(f0, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(25, f1), now + dur);
         g.gain.setValueAtTime(0.001, now);
         g.gain.linearRampToValueAtTime(gainPeak, now + 0.015);
         g.gain.exponentialRampToValueAtTime(0.001, now + dur);
         osc.connect(g).connect(c.destination);
-        osc.start(now);
-        osc.stop(now + dur + 0.02);
+        osc.start(now); osc.stop(now + dur + 0.02);
       }
       return {
         unlock: ensure,
-        slash: (heavy = false) => tone(heavy ? 240 : 380, heavy ? 55 : 110, heavy ? 0.22 : 0.13, 'sawtooth', heavy ? 0.16 : 0.10),
-        hit:   (heavy = false) => { tone(heavy ? 120 : 180, 32, heavy ? 0.26 : 0.12, 'square', heavy ? 0.24 : 0.15); },
-        parry: () => { tone(1280, 1960, 0.18, 'triangle', 0.22); setTimeout(() => tone(2100, 1500, 0.14, 'sine', 0.14), 35); },
-        crack: () => { tone(95, 24, 0.45, 'sawtooth', 0.28); tone(160, 38, 0.35, 'triangle', 0.22); },
-        bullet: () => { tone(420, 95, 0.55, 'sine', 0.16); },
-        bell:  () => { tone(1760, 1740, 0.42, 'sine', 0.14); setTimeout(() => tone(2640, 2600, 0.32, 'sine', 0.09), 50); },
+        slash:  (heavy = false) => tone(heavy ? 240 : 380, heavy ? 55 : 110, heavy ? 0.22 : 0.13, 'sawtooth', heavy ? 0.16 : 0.10),
+        hit:    (heavy = false) => tone(heavy ? 120 : 180, 32, heavy ? 0.26 : 0.12, 'square', heavy ? 0.24 : 0.15),
+        parry:  () => { tone(1280, 1960, 0.18, 'triangle', 0.22); setTimeout(() => tone(2100, 1500, 0.14, 'sine', 0.14), 35); },
+        crack:  () => { tone(95, 24, 0.45, 'sawtooth', 0.28); tone(160, 38, 0.35, 'triangle', 0.22); },
+        bullet: () => tone(420, 95, 0.55, 'sine', 0.16),
+        bell:   () => { tone(1760, 1740, 0.42, 'sine', 0.14); setTimeout(() => tone(2640, 2600, 0.32, 'sine', 0.09), 50); },
         charge: (tier) => tone(220 + tier * 110, 320 + tier * 140, 0.12, 'sine', 0.08),
       };
     })();
 
     // =========================================================================
-    // 2. Wudang Mountain Taiji Arena & 3 Lighting Themes
+    // 2. Wudang Mountain Taiji Arena & 3 Themes
     // =========================================================================
     const ARENA_RADIUS = 11.5;
-    const ARENA_PLAY_R = 10.6;
+    const ARENA_PLAY_R = 10.5;
     const THEMES = {
-      dawn:  { name: '晨曦', skyTop: 0x3b4d7a, skyMid: 0xb97a7e, skyBot: 0xf6c28b, fog: 0x9e8ca0, fogD: 0.011, hemiSky: 0xffe6cc, hemiG: 0x4b5870, hemiI: 1.15, sun: 0xffd2a1, sunI: 1.85, taiji: 0x3b2c12, brazier: 0xff9d47, peak: 0x3a4760 },
-      noon:  { name: '正午', skyTop: 0x2b6cb0, skyMid: 0x7ec4cf, skyBot: 0xd9f2ef, fog: 0xb9dce6, fogD: 0.009, hemiSky: 0xf0f9ff, hemiG: 0x5c7080, hemiI: 1.35, sun: 0xfff8e7, sunI: 1.95, taiji: 0x1e293b, brazier: 0xfbbf24, peak: 0x4a6b7c },
-      night: { name: '月夜', skyTop: 0x070b18, skyMid: 0x14203b, skyBot: 0x253559, fog: 0x131d35, fogD: 0.013, hemiSky: 0x8fb4ff, hemiG: 0x1d273f, hemiI: 0.90, sun: 0xc2dbff, sunI: 1.35, taiji: 0x9a6d1f, brazier: 0xff6b2b, peak: 0x162038 },
+      dawn:  { name: '晨曦', skyTop: 0x3b4d7a, skyMid: 0xb97a7e, skyBot: 0xf6c28b, fog: 0x9e8ca0, fogD: 0.011, hemiSky: 0xffe6cc, hemiG: 0x4b5870, hemiI: 1.25, sun: 0xffd2a1, sunI: 1.85, taiji: 0x3b2c12, brazier: 0xff9d47, peak: 0x3a4760 },
+      noon:  { name: '正午', skyTop: 0x2b6cb0, skyMid: 0x7ec4cf, skyBot: 0xd9f2ef, fog: 0xb9dce6, fogD: 0.009, hemiSky: 0xf0f9ff, hemiG: 0x5c7080, hemiI: 1.40, sun: 0xfff8e7, sunI: 1.95, taiji: 0x1e293b, brazier: 0xfbbf24, peak: 0x4a6b7c },
+      night: { name: '月夜', skyTop: 0x070b18, skyMid: 0x14203b, skyBot: 0x253559, fog: 0x131d35, fogD: 0.013, hemiSky: 0x8fb4ff, hemiG: 0x1d273f, hemiI: 0.95, sun: 0xc2dbff, sunI: 1.35, taiji: 0x9a6d1f, brazier: 0xff6b2b, peak: 0x162038 },
     };
     const THEME_KEYS = ['dawn', 'noon', 'night'];
     let themeIdx = 0;
 
-    const hemiLight = new THREE.HemisphereLight(0xffe6cc, 0x4b5870, 1.15);
-    const sunLight = new THREE.DirectionalLight(0xffd2a1, 1.85);
-    sunLight.position.set(18, 16, -20);
-    const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.85);
-    rimLight.position.set(-14, 10, 16);
+    const hemiLight = new THREE.HemisphereLight(0xffe6cc, 0x4b5870, 1.25);
+    const sunLight = new THREE.DirectionalLight(0xffd2a1, 1.85); sunLight.position.set(18, 16, -20);
+    const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.85); rimLight.position.set(-14, 10, 16);
     scene.add(hemiLight, sunLight, rimLight);
 
     const skyUniforms = {
@@ -401,12 +364,10 @@
     const floorTex = createTaijiTexture();
     const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.78, metalness: 0.08, emissive: new THREE.Color(THEMES.dawn.taiji), emissiveMap: floorTex, emissiveIntensity: 0.28 });
     const floorMesh = new THREE.Mesh(new THREE.CylinderGeometry(ARENA_RADIUS, ARENA_RADIUS + 0.3, 0.9, 56), floorMat);
-    floorMesh.position.y = -0.45;
-    scene.add(floorMesh);
+    floorMesh.position.y = -0.45; scene.add(floorMesh);
 
     const cliffBase = new THREE.Mesh(new THREE.CylinderGeometry(ARENA_RADIUS - 0.1, 8.0, 6.5, 16), new THREE.MeshStandardMaterial({ color: 0x263140, roughness: 0.92 }));
-    cliffBase.position.y = -4.1;
-    scene.add(cliffBase);
+    cliffBase.position.y = -4.1; scene.add(cliffBase);
 
     const brazierMats = [];
     const stoneRimMat = new THREE.MeshStandardMaterial({ color: 0x526273, roughness: 0.85 });
@@ -421,7 +382,6 @@
       p.add(plinth, bowl, ember); scene.add(p);
     }
 
-    // North Wudang Archway
     const gateGroup = new THREE.Group(); gateGroup.position.set(0, -0.4, -14.0);
     const redWoodMat = new THREE.MeshStandardMaterial({ color: 0x8c2727, roughness: 0.65 });
     const tealRoofMat = new THREE.MeshStandardMaterial({ color: 0x1d4d54, roughness: 0.55 });
@@ -474,109 +434,57 @@
     }
 
     // =========================================================================
-    // 3. Hybrid Dynamic Face + SVG Xianxia Greatsword + Waist Bronze Bell
+    // 3. True 3D Sculpted Xianxia Greatsword (Zero Box Artifacts!)
     // =========================================================================
-    function createDynamicFace() {
-      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
-      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-      return { c, ctx: c.getContext('2d'), tex, lastKey: '' };
-    }
-    function paintFace(fc, expr, blink) {
-      const key = `${expr}|${blink ? 1 : 0}`;
-      if (fc.lastKey === key) return;
-      fc.lastKey = key;
-      const g = fc.ctx; g.clearRect(0, 0, 256, 256);
-      for (const cx of [85, 171]) {
-        const gr = g.createRadialGradient(cx, 173, 2, cx, 173, 22);
-        gr.addColorStop(0, expr === 'closedSmile' ? 'rgba(244,114,148,0.55)' : 'rgba(244,114,148,0.32)');
-        gr.addColorStop(1, 'rgba(244,114,148,0)');
-        g.fillStyle = gr; g.beginPath(); g.arc(cx, 173, 22, 0, Math.PI * 2); g.fill();
+    function buildSculpted3DGreatsword() {
+      const grp = new THREE.Group(); // Origin = hilt grip!
+
+      // Tapered beveled blade silhouette
+      const bladeShape = new THREE.Shape();
+      bladeShape.moveTo(-0.11, 0.14);
+      bladeShape.lineTo(0.11, 0.14);
+      bladeShape.lineTo(0.15, 1.28);
+      bladeShape.lineTo(0.0, 1.62);
+      bladeShape.lineTo(-0.15, 1.28);
+      bladeShape.closePath();
+
+      const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, {
+        depth: 0.022, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.015, bevelSegments: 1,
+      });
+      bladeGeo.translate(0, 0, -0.011);
+      const bladeMat = new THREE.MeshStandardMaterial({
+        color: 0x3b4859, metalness: 0.62, roughness: 0.30, emissive: new THREE.Color(0x000000),
+      });
+      const bladeMesh = new THREE.Mesh(bladeGeo, bladeMat);
+
+      // Golden central fuller spine + 3 cyan jade inlays
+      const ridgeMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.70, roughness: 0.28 });
+      const ridgeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.036, 1.18, 0.052), ridgeMat);
+      ridgeMesh.position.y = 0.78;
+
+      const jadeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      for (const y of [0.42, 0.78, 1.14]) {
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), jadeMat);
+        gem.scale.set(0.8, 1.2, 0.7);
+        gem.position.set(0, y, 0);
+        grp.add(gem);
       }
-      const closed = expr === 'closedSmile' || blink;
-      for (const s of [-1, 1]) {
-        const ex = 128 + s * 29.5, ey = 147;
-        if (closed) {
-          g.strokeStyle = '#2d1c15'; g.lineWidth = 3.5; g.lineCap = 'round'; g.beginPath();
-          g.moveTo(ex - 13, ey + 2); g.quadraticCurveTo(ex, ey - 8, ex + 13, ey + 2); g.stroke();
-        } else {
-          g.fillStyle = '#fdfbfb'; g.beginPath(); g.ellipse(ex, ey, 14.5, expr === 'angry' ? 11.5 : 14.5, 0, 0, Math.PI * 2); g.fill();
-          g.fillStyle = '#432818'; g.beginPath(); g.arc(ex, ey + 0.5, 10, 0, Math.PI * 2); g.fill();
-          g.fillStyle = '#120905'; g.beginPath(); g.arc(ex, ey + 0.5, 4.8, 0, Math.PI * 2); g.fill();
-          g.fillStyle = '#ffffff'; g.beginPath(); g.arc(ex - 3.5, ey - 3.5, 2.8, 0, Math.PI * 2); g.fill();
-          g.strokeStyle = '#24150f'; g.lineWidth = 3.2; g.beginPath(); g.ellipse(ex, ey + 0.5, 14.5, 14.5, 0, Math.PI * 1.08, Math.PI * 1.92); g.stroke();
-        }
-        g.strokeStyle = '#3b261a'; g.lineWidth = 2.6; g.beginPath();
-        if (expr === 'angry') { g.moveTo(ex - s * 11, 121); g.lineTo(ex + s * 11, 114); }
-        else if (expr === 'sad') { g.moveTo(ex - s * 11, 115); g.lineTo(ex + s * 11, 121); }
-        else { g.moveTo(ex - 11, 118); g.quadraticCurveTo(ex, 114, ex + 11, 118); }
-        g.stroke();
-      }
-      g.fillStyle = 'rgba(186,108,92,0.4)'; g.beginPath(); g.arc(128, 170, 2.2, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = '#8b3a2b'; g.lineWidth = 2.2; g.beginPath();
-      if (expr === 'shout') { g.fillStyle = '#d96370'; g.ellipse(128, 192, 7, 8, 0, 0, Math.PI * 2); g.fill(); g.stroke(); }
-      else if (expr === 'closedSmile') { g.fillStyle = '#e16b78'; g.moveTo(118, 189); g.quadraticCurveTo(128, 200, 138, 189); g.closePath(); g.fill(); g.stroke(); }
-      else { g.moveTo(119, 190); g.quadraticCurveTo(128, 195, 137, 190); g.stroke(); }
-      fc.tex.needsUpdate = true;
-    }
 
-    function injectFaceShader(mat, tex) {
-      mat.onBeforeCompile = (shader) => {
-        shader.uniforms.uFaceMap = { value: tex };
-        shader.vertexShader = shader.vertexShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 vLPos;\nvarying vec3 vLNorm;')
-          .replace('#include <project_vertex>', 'vLPos = transformed;\nvLNorm = objectNormal;\n#include <project_vertex>');
-        shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', '#include <common>\nuniform sampler2D uFaceMap;\nvarying vec3 vLPos;\nvarying vec3 vLNorm;')
-          .replace('#include <map_fragment>', `#include <map_fragment>
-            float fu = 0.500 + vLPos.x * 1.2138;
-            float fv = 0.155 + (vLPos.y - 1.18) * 1.2583;
-            float nm = smoothstep(0.15, 0.45, vLNorm.z);
-            float ym = smoothstep(1.19, 1.25, vLPos.y);
-            float xm = 1.0 - smoothstep(0.24, 0.28, abs(vLPos.x));
-            float bnd = step(0.0, fu) * step(fu, 1.0) * step(0.0, fv) * step(fv, 1.0);
-            vec4 ft = texture2D(uFaceMap, vec2(clamp(fu,0.0,1.0), clamp(fv,0.0,1.0)));
-            diffuseColor.rgb = mix(diffuseColor.rgb, ft.rgb, clamp(nm*ym*xm*bnd*ft.a, 0.0, 1.0));
-          `);
-      };
-      mat.needsUpdate = true;
-    }
+      // Bronze crossguard + wrapped hilt + pommel
+      const guardMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.075, 0.095), ridgeMat);
+      guardMesh.position.y = 0.13;
+      const hiltMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.038, 0.32, 8), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.75 }));
+      hiltMesh.position.y = -0.04;
+      const pommelMesh = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), ridgeMat);
+      pommelMesh.position.y = -0.22;
 
-    function buildSvgGreatsword() {
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="512" viewBox="0 0 128 512">
-        <defs>
-          <linearGradient id="blade" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#334155"/><stop offset="45%" stop-color="#94a3b8"/>
-            <stop offset="50%" stop-color="#f8fafc"/><stop offset="55%" stop-color="#64748b"/><stop offset="100%" stop-color="#1e293b"/>
-          </linearGradient>
-        </defs>
-        <polygon points="64,10 100,66 96,385 32,385 28,66" fill="url(#blade)" stroke="#0f172a" stroke-width="3"/>
-        <line x1="64" y1="24" x2="64" y2="375" stroke="#fde68a" stroke-width="4" stroke-opacity="0.75"/>
-        <circle cx="64" cy="140" r="7" fill="#38bdf8" stroke="#fde68a" stroke-width="2"/>
-        <circle cx="64" cy="220" r="6" fill="#38bdf8" stroke="#fde68a" stroke-width="2"/>
-        <circle cx="64" cy="300" r="7" fill="#38bdf8" stroke="#fde68a" stroke-width="2"/>
-        <rect x="14" y="382" width="100" height="20" rx="6" fill="#b45309" stroke="#fde68a" stroke-width="3"/>
-        <rect x="54" y="402" width="20" height="92" rx="4" fill="#7c2d12" stroke="#d97706" stroke-width="2"/>
-        <circle cx="64" cy="498" r="14" fill="#d97706" stroke="#fde68a" stroke-width="3"/>
-      </svg>`;
-      const img = new Image();
-      const tex = new THREE.Texture(img);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      img.onload = () => { tex.needsUpdate = true; };
-      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      grp.add(bladeMesh, ridgeMesh, guardMesh, hiltMesh, pommelMesh);
 
-      const swordGroup = new THREE.Group(); // Origin = hilt grip!
-      const bladeGeo = new THREE.BoxGeometry(0.46, 1.92, 0.045);
-      bladeGeo.translate(0, 0.68, 0); // Hilt at y=0, tip at y=1.64, pommel at y=-0.28
-      const sideMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 });
-      const faceMat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.25, metalness: 0.35, roughness: 0.35, emissive: new THREE.Color(0x000000) });
-      const swordMesh = new THREE.Mesh(bladeGeo, [sideMat, sideMat, sideMat, sideMat, faceMat, faceMat]);
-      swordGroup.add(swordMesh);
-
-      const bladeBase = new THREE.Object3D(); bladeBase.position.set(0, 0.15, 0);
+      const bladeBase = new THREE.Object3D(); bladeBase.position.set(0, 0.18, 0);
       const bladeTip = new THREE.Object3D(); bladeTip.position.set(0, 1.62, 0);
-      swordGroup.add(bladeBase, bladeTip);
+      grp.add(bladeBase, bladeTip);
 
-      return { group: swordGroup, faceMat, bladeBase, bladeTip };
+      return { group: grp, bladeMat, bladeBase, bladeTip };
     }
 
     // =========================================================================
@@ -592,32 +500,22 @@
     const ribbonGeo = new THREE.BufferGeometry();
     ribbonGeo.setAttribute('position', new THREE.BufferAttribute(ribbonPos, 3));
     ribbonGeo.setIndex(ribbonIdx);
-    const ribbonMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.72, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const ribbonMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
     const ribbonMesh = new THREE.Mesh(ribbonGeo, ribbonMat);
-    ribbonMesh.frustumCulled = false;
-    ribbonMesh.visible = false;
-    scene.add(ribbonMesh);
+    ribbonMesh.frustumCulled = false; ribbonMesh.visible = false; scene.add(ribbonMesh);
     const ribbonHistory = Array.from({ length: RIBBON_SEGMENTS }, () => ({ base: new THREE.Vector3(), tip: new THREE.Vector3() }));
 
-    // Ground Crack Pool
     function createCrackTexture() {
       const c = document.createElement('canvas'); c.width = 256; c.height = 256;
       const g = c.getContext('2d'); g.clearRect(0, 0, 256, 256);
       const grad = g.createRadialGradient(128, 128, 6, 128, 128, 124);
-      grad.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
-      grad.addColorStop(0.35, 'rgba(245, 158, 11, 0.75)');
-      grad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      grad.addColorStop(0, 'rgba(254,240,138,0.95)'); grad.addColorStop(0.38, 'rgba(245,158,11,0.75)'); grad.addColorStop(1, 'rgba(245,158,11,0)');
       g.fillStyle = grad; g.beginPath(); g.arc(128, 128, 124, 0, Math.PI * 2); g.fill();
       g.strokeStyle = '#111827'; g.lineWidth = 4;
       for (let i = 0; i < 9; i++) {
-        let a = (i / 9) * Math.PI * 2 + 0.2;
-        let x = 128, y = 128;
+        let a = (i / 9) * Math.PI * 2 + 0.2, x = 128, y = 128;
         g.beginPath(); g.moveTo(x, y);
-        for (let s = 1; s <= 4; s++) {
-          a += (Math.sin(i * 5 + s) * 0.35);
-          x += Math.cos(a) * 26; y += Math.sin(a) * 26;
-          g.lineTo(x, y);
-        }
+        for (let s = 1; s <= 4; s++) { a += Math.sin(i * 5 + s) * 0.35; x += Math.cos(a) * 26; y += Math.sin(a) * 26; g.lineTo(x, y); }
         g.stroke();
       }
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
@@ -625,24 +523,19 @@
     const crackTex = createCrackTexture();
     const crackPool = Array.from({ length: 4 }, () => {
       const m = new THREE.Mesh(
-        new THREE.PlaneGeometry(4.4, 4.4),
+        new THREE.PlaneGeometry(4.6, 4.6),
         new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
       );
-      m.rotation.x = -Math.PI / 2; m.position.y = 0.025; m.visible = false;
-      scene.add(m);
-      return { mesh: m, life: 0, maxLife: 1.8 };
+      m.rotation.x = -Math.PI / 2; m.position.y = 0.025; m.visible = false; scene.add(m);
+      return { mesh: m, life: 0, maxLife: 1.9 };
     });
-
-    // Rock Shard & Spark Pool
     const shardPool = Array.from({ length: 24 }, () => {
       const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 0), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 }));
-      m.visible = false; scene.add(m);
-      return { mesh: m, vel: new THREE.Vector3(), life: 0 };
+      m.visible = false; scene.add(m); return { mesh: m, vel: new THREE.Vector3(), life: 0 };
     });
-    const sparkPool = Array.from({ length: 20 }, () => {
+    const sparkPool = Array.from({ length: 24 }, () => {
       const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 1, blending: THREE.AdditiveBlending }));
-      m.visible = false; scene.add(m);
-      return { mesh: m, vel: new THREE.Vector3(), life: 0 };
+      m.visible = false; scene.add(m); return { mesh: m, vel: new THREE.Vector3(), life: 0 };
     });
 
     function spawnGroundCrack(x, z, scale = 1.0) {
@@ -651,17 +544,14 @@
       slot.mesh.scale.setScalar(0.25 * scale);
       slot.mesh.userData.targetScale = scale;
       slot.mesh.rotation.z = Math.random() * Math.PI * 2;
-      slot.mesh.visible = true;
-      slot.life = slot.maxLife;
+      slot.mesh.visible = true; slot.life = slot.maxLife;
       let spawned = 0;
       for (const s of shardPool) {
         if (s.life <= 0 && spawned < 12) {
-          const a = (spawned / 12) * Math.PI * 2 + Math.random() * 0.4;
-          const spd = 2.5 + Math.random() * 4.0;
+          const a = (spawned / 12) * Math.PI * 2 + Math.random() * 0.4, spd = 2.5 + Math.random() * 4.0;
           s.mesh.position.set(x + Math.cos(a) * 0.4, 0.15, z + Math.sin(a) * 0.4);
           s.vel.set(Math.cos(a) * spd, 4.5 + Math.random() * 4.5, Math.sin(a) * spd);
-          s.mesh.scale.setScalar(0.7 + Math.random() * 0.7);
-          s.mesh.visible = true; s.life = 0.85; spawned++;
+          s.mesh.scale.setScalar(0.7 + Math.random() * 0.7); s.mesh.visible = true; s.life = 0.85; spawned++;
         }
       }
     }
@@ -670,8 +560,7 @@
       let n = 0;
       for (const s of sparkPool) {
         if (s.life <= 0 && n < count) {
-          const a = Math.random() * Math.PI * 2;
-          const spd = 2.8 + Math.random() * 4.5;
+          const a = Math.random() * Math.PI * 2, spd = 2.8 + Math.random() * 4.5;
           s.mesh.material.color.setHex(colorHex);
           s.mesh.position.set(x, y, z);
           s.vel.set(Math.cos(a) * spd, 2.0 + Math.random() * 3.5, Math.sin(a) * spd);
@@ -681,79 +570,74 @@
     }
 
     // =========================================================================
-    // 5. Player Rig, 10-Move FSM, Input Buffer, Spatial Weight & 3 Cute Dragons
+    // 5. 11-Bone Articulated Nuonuo + 7-Bone Articulated Cute Dragons
     // =========================================================================
     const player = {
       group: new THREE.Group(),
-      bodyPivot: new THREE.Group(),
-      mesh: null,
+      rollPivot: new THREE.Group(), // Centered at waist y=0.62 so somersault NEVER clips underground!
+      meshRoot: null,
+      bones: {},
+      restQuats: {},
+      boneLerp: {},
       hair: null,
-      faceCanvas: createDynamicFace(),
-      sword: buildSvgGreatsword(),
-      swordPivot: new THREE.Group(),
+      sword: buildSculpted3DGreatsword(),
       bellPivot: new THREE.Group(),
       pos: new THREE.Vector3(0, 0, 0),
-      velY: 0,
-      onGround: true,
-      yaw: 0,
-      hp: 100, maxHp: 100,
-      ultGauge: 100,
-      mass: 1.0,
-      pushR: 0.45,
-      // Combat FSM
-      state: 'idle', // idle, move, evade, roll, guard, parry, counter, light, chargeHold, chargeLight, comboA, comboB, comboC, chargeUlt, comboUlt, hurt
-      stateT: 0,
-      stateDur: 0,
-      comboStep: 0,
-      comboWindow: 0,
-      counterWindow: 0,
-      chargeTime: 0,
-      chargeTier: 0,
-      hitSet: new Set(),
-      invulnT: 0,
-      landSquash: 0,
-      bellSwing: 0,
-      kills: 0,
-      parries: 0,
-      autoDemo: false,
-      demoCooldown: 0.4,
-      softLock: true,
+      velY: 0, onGround: true, yaw: 0,
+      hp: 100, maxHp: 100, ultGauge: 100,
+      mass: 1.0, pushR: 0.45,
+      state: 'idle', stateT: 0, stateDur: 0,
+      walkPhase: 0, moveDur: 0, isSprinting: false,
+      comboStep: 0, comboWindow: 0, autoComboLeft: 0, counterWindow: 0,
+      chargeTime: 0, chargeTier: 0, hitSet: new Set(),
+      invulnT: 0, landSquash: 0, bellSwing: 0,
+      kills: 0, parries: 0, autoDemo: false, demoCooldown: 0.35, softLock: true,
     };
 
-    player.bodyPivot.add(player.swordPivot);
-    player.swordPivot.add(player.sword.group);
-    player.group.add(player.bodyPivot);
+    player.rollPivot.position.set(0, 0.62, 0);
+    player.group.add(player.rollPivot);
 
     // Waist Bronze Bell on right hip
     const bellCord = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.015, 6, 18), new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.5 }));
-    bellCord.rotation.x = Math.PI / 2; bellCord.position.set(0, 0.60, 0);
-    player.bodyPivot.add(bellCord);
-    player.bellPivot.position.set(-0.20, 0.58, 0.08);
+    bellCord.rotation.x = Math.PI / 2; bellCord.position.set(0, 0.60 - 0.62, 0);
+    player.rollPivot.add(bellCord);
+    player.bellPivot.position.set(-0.20, 0.58 - 0.62, 0.08);
     const bellBall = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), new THREE.MeshStandardMaterial({ color: 0xd8a23c, metalness: 0.65, roughness: 0.28 }));
     bellBall.position.y = -0.06;
     const bellTassel = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.09, 6), new THREE.MeshStandardMaterial({ color: 0xc93838, roughness: 0.7 }));
     bellTassel.position.y = -0.14;
     player.bellPivot.add(bellBall, bellTassel);
-    player.bodyPivot.add(player.bellPivot);
+    player.rollPivot.add(player.bellPivot);
     scene.add(player.group);
 
-    // 3 Cute Dragons (360° Infinite Spawner)
+    // Helper: rotate bone in parent space around character-aligned axes (rx=pitch, ry=yaw, rz=roll)
+    const _eul = new THREE.Euler(0, 0, 0, 'YXZ');
+    const _qDelta = new THREE.Quaternion();
+    const _qTarget = new THREE.Quaternion();
+    function poseBone(bones, restQuats, name, rx, ry, rz, blend = 0.36) {
+      const b = bones[name], rq = restQuats[name];
+      if (!b || !rq) return;
+      _eul.set(rx, ry, rz, 'YXZ');
+      _qDelta.setFromEuler(_eul);
+      _qTarget.copy(_qDelta).multiply(rq);
+      b.quaternion.slerp(_qTarget, blend);
+    }
+
     const DRAGON_CONFIGS = [
       { name: '金龍', tint: 0xffd56b },
       { name: '赤焰龍', tint: 0xff6b5b },
       { name: '冰晶龍', tint: 0x67e8f9 },
     ];
     const dragons = [];
-    let dragonProto = null;
 
-    function createDragonHitExtras() {
-      const grp = new THREE.Group(); grp.visible = false;
+    function createDragonExtrasAndHpBar() {
+      const extrasGrp = new THREE.Group(); extrasGrp.visible = false;
       const wMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
       const pMat = new THREE.MeshBasicMaterial({ color: 0x111118 });
       for (const sx of [-1, 1]) {
         const sc = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), wMat); sc.position.set(sx * 0.20, 1.24, 0.34);
         const pu = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), pMat); pu.position.set(sx * 0.20, 1.30, 0.40);
-        grp.add(sc, pu);
+        extrasGrp.add(sc, pu);
       }
       const tongue = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.18, 4, 8), new THREE.MeshStandardMaterial({ color: 0xff4f79, emissive: 0x4a0b1d }));
       tongue.position.set(0, 0.99, 0.45); tongue.rotation.x = 0.85;
@@ -765,20 +649,26 @@
         st.position.set(Math.cos(a) * 0.36, 0, Math.sin(a) * 0.36);
         stars.add(st);
       }
-      grp.add(tongue, stars);
-      return { grp, stars };
+      extrasGrp.add(tongue, stars);
+
+      // Floating 3D HP Bar
+      const hpBarGrp = new THREE.Group();
+      hpBarGrp.position.set(0, 2.02, 0);
+      const bg = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.11), new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide }));
+      const fillMat = new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide });
+      const fill = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.07), fillMat);
+      fill.position.z = 0.005;
+      hpBarGrp.add(bg, fill);
+
+      return { extrasGrp, stars, hpBarGrp, hpFill: fill };
     }
 
-    function spawnDragonAtRandomAngle(d) {
-      const ang = Math.random() * Math.PI * 2;
-      const r = 9.4 + Math.random() * 1.0;
-      d.pos.set(Math.cos(ang) * r, 0, Math.sin(ang) * r);
+    function spawnDragonAtAngle(d, ang, radius = 8.4) {
+      d.pos.set(Math.cos(ang) * radius, 0, Math.sin(ang) * radius);
       d.hp = d.maxHp;
-      d.aiState = 'chase';
-      d.aiT = 0;
-      d.attackCooldown = 1.1 + Math.random() * 1.2;
-      d.hitFlash = 0;
-      d.dizzyT = 0;
+      d.aiState = 'chase'; d.aiT = 0;
+      d.attackCooldown = 0.9 + Math.random() * 1.1;
+      d.hitFlash = 0; d.dizzyT = 0;
       d.knockVel.set(0, 0, 0);
       d.root.scale.setScalar(1.0);
       d.root.visible = true;
@@ -793,97 +683,102 @@
       ]);
 
       const nRoot = nGltf.scene;
+      nRoot.position.set(0, -0.62, 0); // Align feet to y=0 while rollPivot stays at waist y=0.62!
+      nRoot.scale.setScalar(0.84);
       nRoot.traverse((o) => {
+        if (o.isBone) {
+          player.bones[o.name] = o;
+          player.restQuats[o.name] = o.quaternion.clone();
+        }
         if (o.isMesh) {
-          o.castShadow = false; o.receiveShadow = false;
+          o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false;
           const mats = Array.isArray(o.material) ? o.material : [o.material];
-          for (const m of mats) {
-            if (!m) continue;
-            m.metalness = 0.0; m.roughness = 0.72;
-            injectFaceShader(m, player.faceCanvas.tex);
-          }
+          for (const m of mats) { if (m) { m.metalness = 0.0; m.roughness = 0.72; } }
         }
       });
-      paintFace(player.faceCanvas, 'neutral', false);
-      nRoot.scale.setScalar(0.82);
-      player.bodyPivot.add(nRoot);
-      player.mesh = nRoot;
+      player.rollPivot.add(nRoot);
+      player.meshRoot = nRoot;
 
+      // Attach True 3D Sculpted Greatsword directly to rightForearm hand socket (perpendicular fist grip!)
+      if (player.bones.rightForearm) {
+        player.sword.group.position.set(0.0, 0.24, 0.04);
+        player.sword.group.rotation.set(Math.PI * 0.44, 0.0, 0.0);
+        player.sword.group.scale.setScalar(1.08);
+        player.bones.rightForearm.add(player.sword.group);
+      } else {
+        player.rollPivot.add(player.sword.group);
+      }
+
+      // Optional hair attached to head bone so it follows head & somersaults cleanly!
       const hRoot = hGltf.scene;
-      hRoot.position.z -= 0.014;
-      hRoot.visible = false; // Default OFF for pure base motion verification
-      nRoot.add(hRoot);
+      hRoot.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+      hRoot.visible = false;
+      if (player.bones.head) {
+        // Convert world hair coordinates relative to head bone (0, 1.15, 0)
+        hRoot.position.set(0, -1.15, -0.014);
+        player.bones.head.add(hRoot);
+      } else {
+        nRoot.add(hRoot);
+      }
       player.hair = hRoot;
 
-      dragonProto = dGltf.scene;
+      // Load & clone 3 independent 7-bone Cute Dragons spread 120° apart on r=6.8m!
       DRAGON_CONFIGS.forEach((cfg, idx) => {
-        const clone = dragonProto.clone(true);
-        const mats = [];
+        const clone = SkeletonUtils.clone(dGltf.scene);
+        const dBones = {}, dRest = {}, mats = [];
         clone.traverse((o) => {
+          if (o.isBone) { dBones[o.name] = o; dRest[o.name] = o.quaternion.clone(); }
           if (o.isMesh) {
-            o.castShadow = false; o.receiveShadow = false;
+            o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false;
             o.material = o.material.clone();
             o.material.color.lerp(new THREE.Color(cfg.tint), 0.55);
             o.material.userData.baseEmissive = o.material.emissive ? o.material.emissive.clone() : new THREE.Color(0x000000);
             mats.push(o.material);
           }
         });
-        const box = new THREE.Box3().setFromObject(clone);
-        const sz = new THREE.Vector3(); box.getSize(sz);
-        const sFit = 1.65 / Math.max(sz.x, sz.y, sz.z, 0.001);
-        clone.scale.setScalar(sFit); clone.updateMatrixWorld(true);
-        const b2 = new THREE.Box3().setFromObject(clone);
-        clone.position.y -= b2.min.y;
-
         const root = new THREE.Group();
         root.add(clone);
-        const extras = createDragonHitExtras();
-        root.add(extras.grp);
+        const ui = createDragonExtrasAndHpBar();
+        root.add(ui.extrasGrp, ui.hpBarGrp);
         scene.add(root);
 
         const dObj = {
-          id: idx, name: cfg.name, root, model: clone, mats, extras,
-          pos: new THREE.Vector3(), yaw: 0,
-          hp: 100, maxHp: 100, mass: 5.0, pushR: 0.78, hurtR: 0.95,
-          aiState: 'chase', aiT: 0, attackCooldown: 1.0 + idx * 0.7,
+          id: idx, name: cfg.name, root, model: clone, bones: dBones, rest: dRest, mats,
+          extrasGrp: ui.extrasGrp, stars: ui.stars, hpBarGrp: ui.hpBarGrp, hpFill: ui.hpFill,
+          pos: new THREE.Vector3(), yaw: 0, hp: 100, maxHp: 100,
+          mass: 5.0, pushR: 0.80, hurtR: 0.95,
+          aiState: 'chase', aiT: 0, attackCooldown: 0.9 + idx * 0.6,
           phase: idx * 2.1, hitFlash: 0, dizzyT: 0,
           knockVel: new THREE.Vector3(), didHitThisStrike: false,
         };
-        spawnDragonAtRandomAngle(dObj);
+        spawnDragonAtAngle(dObj, (idx / 3) * Math.PI * 2 + 0.4, 6.8);
         dragons.push(dObj);
       });
     }
     loadCombatCast().catch((e) => console.error('Model load error:', e));
 
     // =========================================================================
-    // 6. Move Definitions, Frame Data, Input Buffer & Bullet Time
+    // 6. 10-Move Combat FSM & Input Buffer
     // =========================================================================
-    let hitstopT = 0;
-    let timeScale = 1.0;
-    let bulletTimeStage = 0; // 0=off, 1=charge-lift(0.15x slowmo), 2=slam
-    let camShake = 0;
-    let calloutTimer = 0;
-
+    let hitstopT = 0, timeScale = 1.0, bulletTimeStage = 0, camShake = 0, calloutTimer = 0;
     function showCallout(text) {
       const el = document.getElementById('moveCallout');
-      el.textContent = text;
-      el.classList.add('show');
-      calloutTimer = 1.1;
+      el.textContent = text; el.classList.add('show'); calloutTimer = 1.15;
     }
 
     const MOVE_META = {
       evade:       { label: '① 閃躲 (i-Frame)', dur: 0.30, active: [0, 0], dmg: 0, kb: 0 },
-      roll:        { label: '② 翻滾 (穿過地盤)', dur: 0.44, active: [0, 0], dmg: 0, kb: 0 },
-      guard:       { label: '④ 格擋 (正面防禦)', dur: 0.40, active: [0, 0], dmg: 0, kb: 0 },
-      parry:       { label: '③ 精準招架！', dur: 0.34, active: [0, 0], dmg: 0, kb: 0 },
+      roll:        { label: '② 翻滾 (空中前滾翻)', dur: 0.48, active: [0, 0], dmg: 0, kb: 0 },
+      guard:       { label: '④ 格擋 (橫劍防禦)', dur: 0.42, active: [0, 0], dmg: 0, kb: 0 },
+      parry:       { label: '③ 精準招架！', dur: 0.36, active: [0, 0], dmg: 0, kb: 0 },
       counter:     { label: '⑤ 招架反擊斬！', dur: 0.44, active: [0.10, 0.28], dmg: 48, kb: 9.5, hitstop: 0.09 },
       light:       { label: '⑥ 巨劍小招', dur: 0.38, active: [0.10, 0.24], dmg: 22, kb: 4.5, hitstop: 0.055 },
-      comboA:      { label: '⑧ 組合技 A・斜劈', dur: 0.36, active: [0.09, 0.23], dmg: 22, kb: 4.0, hitstop: 0.05 },
-      comboB:      { label: '⑧ 組合技 B・橫掃', dur: 0.40, active: [0.10, 0.26], dmg: 28, kb: 5.5, hitstop: 0.065 },
-      comboC:      { label: '⑧ 組合技 C・重砸', dur: 0.50, active: [0.14, 0.32], dmg: 42, kb: 8.5, hitstop: 0.09 },
+      comboA:      { label: '⑧ 組合技 A・斜劈', dur: 0.34, active: [0.09, 0.22], dmg: 22, kb: 4.0, hitstop: 0.05 },
+      comboB:      { label: '⑧ 組合技 B・橫掃', dur: 0.38, active: [0.10, 0.25], dmg: 28, kb: 5.5, hitstop: 0.065 },
+      comboC:      { label: '⑧ 組合技 C・重砸', dur: 0.48, active: [0.13, 0.30], dmg: 42, kb: 8.5, hitstop: 0.09 },
       chargeLight: { label: '⑦ 聚氣小招・蓄力重劈', dur: 0.54, active: [0.12, 0.32], dmg: 52, kb: 9.5, hitstop: 0.095 },
       chargeUlt:   { label: '⑨ 聚氣大招・武當真蓄力（子彈時間）', dur: 1.55, active: [0.95, 1.18], dmg: 95, kb: 14.0, hitstop: 0.12 },
-      comboUlt:    { label: '⑩ 組合技 ABC 大招・斷空斬（子彈時間）', dur: 1.45, active: [0.85, 1.10], dmg: 110, kb: 15.0, hitstop: 0.13 },
+      comboUlt:    { label: '⑩ 連段 ABC 大招・斷空斬（子彈時間）', dur: 1.45, active: [0.85, 1.10], dmg: 110, kb: 15.0, hitstop: 0.13 },
     };
 
     function faceNearestDragon() {
@@ -894,40 +789,31 @@
         const dist = d.pos.distanceTo(player.pos);
         if (dist < bestD) { bestD = dist; best = d; }
       }
-      if (best && bestD < 9.5) {
+      if (best && bestD < 10.0) {
         player.yaw = Math.atan2(best.pos.x - player.pos.x, best.pos.z - player.pos.z);
       }
     }
 
     function startMove(name) {
-      const m = MOVE_META[name];
-      if (!m) return;
+      const m = MOVE_META[name]; if (!m) return;
       SFX.unlock();
       if (name !== 'evade' && name !== 'roll') faceNearestDragon();
-      player.state = name;
-      player.stateT = 0;
-      player.stateDur = m.dur;
-      player.hitSet.clear();
+      player.state = name; player.stateT = 0; player.stateDur = m.dur; player.hitSet.clear();
       showCallout(m.label);
 
       if (name === 'evade' || name === 'roll') {
-        player.invulnT = name === 'roll' ? 0.36 : 0.24;
-        SFX.slash(false);
+        player.invulnT = name === 'roll' ? 0.40 : 0.24; SFX.slash(false);
       } else if (name === 'chargeUlt' || name === 'comboUlt') {
         player.ultGauge = Math.max(0, player.ultGauge - 50);
-        bulletTimeStage = 1;
-        timeScale = 0.16;
-        document.body.classList.add('bullet-time');
-        SFX.bullet();
-      } else if (name === 'light' || name === 'comboA' || name === 'comboB' || name === 'comboC' || name === 'chargeLight' || name === 'counter') {
-        SFX.slash(name === 'comboC' || name === 'chargeLight' || name === 'counter');
+        bulletTimeStage = 1; timeScale = 0.16;
+        document.body.classList.add('bullet-time'); SFX.bullet();
+      } else if (['light', 'comboA', 'comboB', 'comboC', 'chargeLight', 'counter'].includes(name)) {
+        SFX.slash(['comboC', 'chargeLight', 'counter'].includes(name));
       }
     }
 
     function triggerBell() {
-      SFX.unlock();
-      SFX.bell();
-      player.bellSwing = 1.0;
+      SFX.unlock(); SFX.bell(); player.bellSwing = 1.0;
       showCallout('🔔 搖動小銅鈴・召喚小白預備！');
       spawnSparks(player.pos.x, 0.85, player.pos.z, 0xfde047, 10);
     }
@@ -935,45 +821,32 @@
     // =========================================================================
     // 7. Input Handling (PC WASD/Mouse/Space/Shift + iPhone Virtual Joystick)
     // =========================================================================
-    const keys = {};
-    const joyVec = { x: 0, y: 0 };
-    const camState = { yaw: 0.2, pitch: 0.34, dist: 7.8, bulletOrbit: 0 };
-    let lmbDown = false, rmbDown = false, lmbHoldT = 0, lastShiftTap = 0;
+    const keys = {}, joyVec = { x: 0, y: 0 };
+    const camState = { yaw: 0.35, pitch: 0.34, dist: 7.4, bulletOrbit: 0 };
+    let lmbDown = false, rmbDown = false, rmbMoved = false, rmbStartX = 0, rmbStartY = 0, lastShiftTap = 0;
 
     function triggerAttackPress() {
       if (player.counterWindow > 0) { startMove('counter'); player.counterWindow = 0; return; }
-      if (rmbDown) { startMove(player.comboStep >= 2 ? 'comboUlt' : 'chargeUlt'); return; }
       if (player.comboWindow > 0) {
         if (player.comboStep === 1) { player.comboStep = 2; startMove('comboB'); return; }
         if (player.comboStep === 2) { player.comboStep = 3; startMove('comboC'); return; }
       }
-      player.state = 'chargeHold';
-      player.chargeTime = 0;
-      player.chargeTier = 0;
+      player.state = 'chargeHold'; player.chargeTime = 0; player.chargeTier = 0;
     }
 
     function triggerAttackRelease() {
       if (player.state === 'chargeHold') {
-        if (player.chargeTime >= 0.35) {
-          startMove('chargeLight');
-        } else {
-          player.comboStep = 1;
-          player.comboWindow = 0.72;
-          startMove('comboA');
-        }
+        if (player.chargeTime >= 0.32) startMove('chargeLight');
+        else { player.comboStep = 1; player.comboWindow = 0.78; startMove('comboA'); }
       }
     }
 
     function triggerGuardOrParry() {
-      // Check if any dragon is within parry window (telegraph nearly hitting)
-      const parryHit = dragons.some(d => d.aiState === 'telegraph' && d.aiT > 0.32 && d.pos.distanceTo(player.pos) < 3.4);
+      const parryHit = dragons.some(d => d.aiState === 'telegraph' && d.aiT > 0.30 && d.pos.distanceTo(player.pos) < 3.6);
       if (parryHit) {
-        SFX.parry();
-        player.parries++;
-        player.counterWindow = 0.85;
+        SFX.parry(); player.parries++; player.counterWindow = 0.85;
         player.ultGauge = Math.min(100, player.ultGauge + 25);
-        timeScale = 0.28;
-        setTimeout(() => { if (bulletTimeStage === 0) timeScale = 1.0; }, 160);
+        timeScale = 0.28; setTimeout(() => { if (bulletTimeStage === 0) timeScale = 1.0; }, 160);
         spawnSparks(player.pos.x, 0.9, player.pos.z, 0xfef08a, 14);
         startMove('parry');
       } else {
@@ -983,47 +856,48 @@
 
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
-      const k = e.code;
-      keys[k] = true;
-      SFX.unlock();
-      if (k === 'Space' && player.onGround) {
-        player.velY = 9.8; player.onGround = false; showCallout('快落跳躍');
-      } else if (k === 'ShiftLeft' || k === 'ShiftRight') {
+      const k = e.code; keys[k] = true; SFX.unlock();
+      if (k === 'Space' && player.onGround) { player.velY = 9.8; player.onGround = false; showCallout('快落跳躍'); }
+      else if (k === 'ShiftLeft' || k === 'ShiftRight') {
         const now = performance.now();
-        if (now - lastShiftTap < 320) startMove('roll');
-        else startMove('evade');
+        if (now - lastShiftTap < 300) startMove('roll');
+        else if (!keys['KeyW'] && !keys['KeyA'] && !keys['KeyS'] && !keys['KeyD']) startMove('evade');
         lastShiftTap = now;
-      } else if (k === 'KeyE') {
-        startMove(player.comboStep >= 2 ? 'comboUlt' : 'chargeUlt');
-      } else if (k === 'KeyQ') {
-        triggerBell();
-      }
+      } else if (k === 'KeyE') { startMove(player.comboStep >= 2 ? 'comboUlt' : 'chargeUlt'); }
+      else if (k === 'KeyQ') { triggerBell(); }
     });
     window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
-    // Mouse Orbit + LMB/RMB Combat
     let draggingCam = false, lastMX = 0, lastMY = 0;
     canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
     canvasEl.addEventListener('pointerdown', (e) => {
       if (e.target !== canvasEl) return;
       SFX.unlock();
-      if (e.pointerType === 'touch') {
-        draggingCam = true; lastMX = e.clientX; lastMY = e.clientY;
-        return;
-      }
-      if (e.button === 0) { lmbDown = true; triggerAttackPress(); }
-      else if (e.button === 2) { rmbDown = true; if (lmbDown) startMove('chargeUlt'); else triggerGuardOrParry(); }
-      else if (e.button === 1) { draggingCam = true; lastMX = e.clientX; lastMY = e.clientY; }
+      if (e.pointerType === 'touch') { draggingCam = true; lastMX = e.clientX; lastMY = e.clientY; return; }
+      if (e.button === 0) {
+        if (e.altKey) { draggingCam = true; lastMX = e.clientX; lastMY = e.clientY; }
+        else { lmbDown = true; triggerAttackPress(); }
+      } else if (e.button === 2) {
+        rmbDown = true; rmbMoved = false; rmbStartX = e.clientX; rmbStartY = e.clientY;
+        lastMX = e.clientX; lastMY = e.clientY;
+      } else if (e.button === 1) { draggingCam = true; lastMX = e.clientX; lastMY = e.clientY; }
     });
     window.addEventListener('pointerup', (e) => {
       if (e.button === 0 && lmbDown) { lmbDown = false; triggerAttackRelease(); }
-      if (e.button === 2) { rmbDown = false; }
+      if (e.button === 2 && rmbDown) {
+        rmbDown = false;
+        if (!rmbMoved) { if (lmbDown) startMove('chargeUlt'); else triggerGuardOrParry(); }
+      }
       draggingCam = false;
     });
     canvasEl.addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'mouse' && (e.buttons & 4 || e.altKey)) {
-        camState.yaw -= e.movementX * 0.007;
-        camState.pitch = Math.max(0.10, Math.min(1.25, camState.pitch + e.movementY * 0.006));
+      if (rmbDown) {
+        if (Math.hypot(e.clientX - rmbStartX, e.clientY - rmbStartY) > 6) rmbMoved = true;
+        if (rmbMoved) {
+          camState.yaw -= (e.clientX - lastMX) * 0.007;
+          camState.pitch = Math.max(0.10, Math.min(1.25, camState.pitch + (e.clientY - lastMY) * 0.006));
+          lastMX = e.clientX; lastMY = e.clientY;
+        }
       } else if (draggingCam) {
         camState.yaw -= (e.clientX - lastMX) * 0.007;
         camState.pitch = Math.max(0.10, Math.min(1.25, camState.pitch + (e.clientY - lastMY) * 0.006));
@@ -1031,27 +905,21 @@
       }
     });
     canvasEl.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      camState.dist = Math.max(4.5, Math.min(16.0, camState.dist + e.deltaY * 0.008));
+      e.preventDefault(); camState.dist = Math.max(4.5, Math.min(16.0, camState.dist + e.deltaY * 0.008));
     }, { passive: false });
 
-    // iPhone Virtual Joystick & Combat Pad
     const touchEl = document.getElementById('touchControls');
     if (IS_MOBILE) touchEl.classList.add('visible');
     document.getElementById('btnTouch').onclick = (e) => {
-      touchEl.classList.toggle('visible');
-      e.target.classList.toggle('toggle-on', touchEl.classList.contains('visible'));
+      touchEl.classList.toggle('visible'); e.target.classList.toggle('toggle-on', touchEl.classList.contains('visible'));
     };
-
-    const joyZone = document.getElementById('joyZone');
-    const joyKnob = document.getElementById('joyKnob');
+    const joyZone = document.getElementById('joyZone'), joyKnob = document.getElementById('joyKnob');
     let joyPid = null;
     function updateJoy(cx, cy) {
       const rect = joyZone.getBoundingClientRect();
       const ox = rect.left + rect.width * 0.5, oy = rect.top + rect.height * 0.5;
       let dx = cx - ox, dy = cy - oy;
-      const maxR = rect.width * 0.42;
-      const len = Math.hypot(dx, dy);
+      const maxR = rect.width * 0.42, len = Math.hypot(dx, dy);
       if (len > maxR) { dx = (dx / len) * maxR; dy = (dy / len) * maxR; }
       joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
       joyVec.x = dx / maxR; joyVec.y = dy / maxR;
@@ -1062,15 +930,10 @@
 
     document.querySelectorAll('.tbtn[data-t]').forEach((btn) => {
       btn.addEventListener('pointerdown', (e) => {
-        e.stopPropagation(); SFX.unlock();
-        const t = btn.dataset.t;
+        e.stopPropagation(); SFX.unlock(); const t = btn.dataset.t;
         if (t === 'atk') triggerAttackPress();
         else if (t === 'guard') triggerGuardOrParry();
-        else if (t === 'evade') {
-          const now = performance.now();
-          startMove(now - lastShiftTap < 350 ? 'roll' : 'evade');
-          lastShiftTap = now;
-        }
+        else if (t === 'evade') { const now = performance.now(); startMove(now - lastShiftTap < 350 ? 'roll' : 'evade'); lastShiftTap = now; }
         else if (t === 'jump' && player.onGround) { player.velY = 9.8; player.onGround = false; showCallout('快落跳躍'); }
         else if (t === 'ult') startMove(player.comboStep >= 2 ? 'comboUlt' : 'chargeUlt');
         else if (t === 'bell') triggerBell();
@@ -1078,13 +941,11 @@
       btn.addEventListener('pointerup', () => { if (btn.dataset.t === 'atk') triggerAttackRelease(); });
     });
 
-    // Bottom 10-Move Strip & Top Buttons
     document.getElementById('quickMoves').addEventListener('click', (e) => {
-      const b = e.target.closest('button[data-mv]');
-      if (!b) return;
+      const b = e.target.closest('button[data-mv]'); if (!b) return;
       const mv = b.dataset.mv;
       if (mv === 'bell') triggerBell();
-      else if (mv === 'comboABC') { player.comboStep = 1; player.comboWindow = 0.8; startMove('comboC'); }
+      else if (mv === 'comboABC') { player.autoComboLeft = 2; player.comboStep = 1; startMove('comboA'); }
       else startMove(mv);
     });
     document.getElementById('btnAutoDemo').onclick = (e) => {
@@ -1100,9 +961,7 @@
     };
     document.getElementById('btnTheme').onclick = (e) => {
       themeIdx = (themeIdx + 1) % THEME_KEYS.length;
-      const k = THEME_KEYS[themeIdx];
-      applyTheme(k);
-      e.target.textContent = THEMES[k].name;
+      const k = THEME_KEYS[themeIdx]; applyTheme(k); e.target.textContent = THEMES[k].name;
     };
     document.getElementById('btnLock').onclick = (e) => {
       player.softLock = !player.softLock;
@@ -1111,7 +970,155 @@
     };
 
     // =========================================================================
-    // 8. Main Combat Loop (Strict FPS Cap + Spatial Weight + Bullet Time + Dragons)
+    // 8. 11-Bone Nuonuo Pose & 7-Bone Cute Dragon Pose Evaluators
+    // =========================================================================
+    function applyNuonuo11BonePose(t) {
+      const b = player.bones, rq = player.restQuats;
+      if (!b.pelvis) return;
+
+      const s = player.state;
+      const p = player.stateDur > 0 ? Math.min(1, player.stateT / player.stateDur) : 0;
+
+      // Default relaxed martial stance
+      let pelX = 0, pelY = 0, pelZ = 0;
+      let torX = 0.04, torY = 0, torZ = 0;
+      let hedX = 0, hedY = 0;
+      let lU = [-0.18, 0, -0.82], lF = [-0.45, 0, 0];
+      let rU = [-0.35, 0, 0.78], rF = [-0.75, 0, -0.25];
+      let lT = [-0.05, 0, 0], lS = [0.10, 0, 0];
+      let rT = [0.05, 0, 0], rS = [0.10, 0, 0];
+      let rollSpinX = 0, liftY = 0;
+
+      if (!player.onGround && s !== 'chargeUlt' && s !== 'comboUlt') {
+        // Crisp tucked jump pose
+        torX = 0.18; lT = [-0.85, 0, 0]; lS = [1.25, 0, 0]; rT = [-0.65, 0, 0]; rS = [1.15, 0, 0];
+        lU = [-0.65, 0, -0.45]; rU = [-0.75, 0, 0.55];
+      } else if (s === 'idle') {
+        const br = Math.sin(t * 3.0) * 0.03;
+        torX = 0.04 + br; hedY = Math.sin(t * 1.1) * 0.10;
+        rU = [-0.38 + br, 0, 0.75]; rF = [-0.80, 0.15, -0.20];
+        lU = [-0.15 - br, 0, -0.85]; lF = [-0.35, 0, 0];
+      } else if (s === 'move') {
+        const spd = player.isSprinting ? 1.0 : 0.62;
+        const st = Math.sin(player.walkPhase);
+        const stC = Math.cos(player.walkPhase);
+        const amp = player.isSprinting ? 0.88 : 0.52;
+        const kneeAmp = player.isSprinting ? 1.22 : 0.72;
+
+        pelZ = st * 0.06 * spd;
+        torX = player.isSprinting ? 0.34 : 0.14;
+        torY = st * 0.20 * spd;
+        liftY = Math.abs(st) * (player.isSprinting ? 0.09 : 0.045);
+
+        // Real alternating leg stride & knee bend!
+        lT = [-st * amp, 0, 0];
+        lS = [Math.max(0.08, -stC * kneeAmp), 0, 0];
+        rT = [st * amp, 0, 0];
+        rS = [Math.max(0.08, stC * kneeAmp), 0, 0];
+
+        // Counter-swinging left arm + right arm holding greatsword behind/beside!
+        lU = [st * 0.65 * spd - 0.15, 0, -0.78];
+        lF = [-0.65 - Math.max(0, st) * 0.35, 0, 0];
+        rU = [-st * 0.35 * spd - 0.25, 0, 0.72];
+        rF = [-0.75, 0.2, -0.25];
+      } else if (s === 'evade') {
+        torX = 0.28; pelY = -0.15;
+        lT = [-0.6, 0, -0.2]; lS = [0.9, 0, 0]; rT = [0.3, 0, 0.2]; rS = [0.6, 0, 0];
+        lU = [0.4, 0, -0.6]; rU = [0.3, 0, 0.6];
+      } else if (s === 'roll') {
+        // True Tucked Somersault Roll centered at waist (y=0.62m) -> ZERO underground clipping!
+        torX = 0.58; hedX = 0.35;
+        lT = [-1.28, 0, 0]; lS = [1.65, 0, 0];
+        rT = [-1.28, 0, 0]; rS = [1.65, 0, 0];
+        lU = [-0.95, 0, -0.45]; lF = [-0.95, 0, 0];
+        rU = [-0.95, 0, 0.45]; rF = [-0.95, 0, 0];
+        rollSpinX = p * Math.PI * 2;
+        liftY = Math.sin(p * Math.PI) * 0.28;
+      } else if (s === 'guard' || s === 'parry') {
+        torX = -0.08; torY = -0.25;
+        lT = [-0.45, 0, -0.12]; lS = [0.65, 0, 0]; rT = [0.25, 0, 0.12]; rS = [0.45, 0, 0];
+        rU = [-1.15, 0.35, 0.45]; rF = [-0.85, 0.2, -1.15];
+        lU = [-1.05, -0.35, -0.45]; lF = [-0.85, 0, 0.85];
+      } else if (s === 'chargeHold') {
+        const vib = Math.sin(t * 36) * 0.03;
+        torX = -0.22 + vib; pelX = 0.10;
+        lT = [-0.62, 0, -0.15]; lS = [0.88, 0, 0]; rT = [0.22, 0, 0.15]; rS = [0.55, 0, 0];
+        rU = [-1.95, 0.15, 0.35]; rF = [-0.45, 0, 0];
+        lU = [-1.75, -0.15, -0.35]; lF = [-0.55, 0, 0];
+      } else if (s === 'light' || s === 'comboA' || s === 'comboC' || s === 'chargeLight' || s === 'counter') {
+        const snap = p < 0.24 ? 0.0 : (p < 0.56 ? 1.0 : Math.max(0, 1.0 - (p - 0.56) * 2.2));
+        torX = -0.25 + snap * 0.62;
+        torY = (s === 'counter' ? -0.4 : 0.3) * (1 - snap * 2);
+        lT = [-0.48 * snap, 0, 0]; lS = [0.55 * snap, 0, 0];
+        rT = [0.35 * snap, 0, 0]; rS = [0.35 * snap, 0, 0];
+        rU = [-1.85 + snap * 2.45, 0.1, 0.35]; rF = [-0.35 - snap * 0.25, 0, 0];
+        lU = [-1.55 + snap * 1.90, -0.1, -0.45]; lF = [-0.45, 0, 0];
+      } else if (s === 'comboB') {
+        const snap = p < 0.22 ? 0.0 : (p < 0.58 ? 1.0 : Math.max(0, 1.0 - (p - 0.58) * 2.2));
+        torX = 0.22; torY = -1.1 + snap * 2.2;
+        lT = [-0.35, 0, -0.15]; lS = [0.55, 0, 0]; rT = [0.25, 0, 0.15]; rS = [0.45, 0, 0];
+        rU = [-0.95, -0.8 + snap * 1.8, 0.85]; rF = [-0.25, 0, -0.65];
+        lU = [-0.65, 0.4, -0.75]; lF = [-0.55, 0, 0];
+      } else if (s === 'chargeUlt' || s === 'comboUlt') {
+        if (p < 0.62) {
+          const ap = p / 0.62;
+          liftY = Math.sin(ap * Math.PI) * 1.15;
+          torX = -0.32;
+          lT = [-0.75, 0, 0]; lS = [1.10, 0, 0]; rT = [-0.55, 0, 0]; rS = [0.95, 0, 0];
+          rU = [-2.35, 0.1, 0.25]; rF = [-0.25, 0, 0];
+          lU = [-2.15, -0.1, -0.25]; lF = [-0.35, 0, 0];
+        } else {
+          const sp = Math.min(1, (p - 0.62) / 0.16);
+          torX = 0.48 * (1 - sp * 0.35);
+          lT = [-0.65, 0, 0]; lS = [0.95, 0, 0]; rT = [0.35, 0, 0]; rS = [0.55, 0, 0];
+          rU = [-0.35 + sp * 0.75, 0, 0.25]; rF = [-0.35, 0, 0];
+          lU = [0.35, 0, -0.65]; lF = [-0.45, 0, 0];
+        }
+      }
+
+      if (player.landSquash > 0) {
+        lT[0] -= player.landSquash * 0.45; lS[0] += player.landSquash * 0.85;
+        rT[0] -= player.landSquash * 0.45; rS[0] += player.landSquash * 0.85;
+        torX += player.landSquash * 0.22;
+      }
+
+      player.rollPivot.position.y = 0.62 + liftY;
+      player.rollPivot.rotation.set(rollSpinX, 0, 0);
+
+      poseBone(b, rq, 'pelvis', pelX, pelY, pelZ, 0.40);
+      poseBone(b, rq, 'torso', torX, torY, torZ, 0.42);
+      poseBone(b, rq, 'head', hedX, hedY, 0, 0.35);
+      poseBone(b, rq, 'leftUpperArm', ...lU, 0.45);
+      poseBone(b, rq, 'leftForearm', ...lF, 0.45);
+      poseBone(b, rq, 'rightUpperArm', ...rU, 0.45);
+      poseBone(b, rq, 'rightForearm', ...rF, 0.45);
+      poseBone(b, rq, 'leftThigh', ...lT, 0.45);
+      poseBone(b, rq, 'leftShin', ...lS, 0.45);
+      poseBone(b, rq, 'rightThigh', ...rT, 0.45);
+      poseBone(b, rq, 'rightShin', ...rS, 0.45);
+
+      player.sword.bladeMat.emissive.setHex(
+        player.chargeTier === 3 ? 0xef4444 : (player.chargeTier === 2 ? 0xf59e0b : (player.chargeTier === 1 ? 0x38bdf8 : 0x000000))
+      );
+    }
+
+    function applyDragon7BonePose(d, t) {
+      const b = d.bones, rq = d.rest;
+      if (!b.Body) return;
+      const waddle = Math.sin(t * 7.8 + d.phase);
+      const flap = Math.sin(t * 9.5 + d.phase);
+      const isTel = d.aiState === 'telegraph', isLunge = d.aiState === 'lunge';
+
+      poseBone(b, rq, 'Body', isTel ? -0.22 : (isLunge ? 0.28 : 0.05), waddle * 0.14, waddle * 0.08, 0.35);
+      poseBone(b, rq, 'Head', isTel ? -0.35 : (isLunge ? 0.35 : Math.sin(t * 4.2 + d.phase) * 0.15), Math.sin(t * 2.6 + d.phase) * 0.22, -waddle * 0.10, 0.40);
+      poseBone(b, rq, 'Tail', 0.08, Math.sin(t * 11.0 + d.phase) * 0.45, 0, 0.45);
+      poseBone(b, rq, 'Wing_L', 0, 0, 0.25 + flap * 0.42, 0.45);
+      poseBone(b, rq, 'Wing_R', 0, 0, -0.25 - flap * 0.42, 0.45);
+      poseBone(b, rq, 'Legs', d.aiState === 'chase' ? waddle * 0.28 : 0, 0, 0, 0.40);
+    }
+
+    // =========================================================================
+    // 9. Main Combat Loop
     // =========================================================================
     let lastTs = 0, startTs = performance.now();
     const tmpV = new THREE.Vector3(), tmpBase = new THREE.Vector3(), tmpTip = new THREE.Vector3();
@@ -1124,82 +1131,6 @@
       return p.distanceTo(a.clone().addScaledVector(ab, t));
     }
 
-    function updatePlayerPose(t) {
-      const s = player.state;
-      const p = player.stateDur > 0 ? Math.min(1, player.stateT / player.stateDur) : 0;
-      let sx = 1, sy = 1, sz = 1, rotX = 0, rotZ = 0;
-
-      // Default Greatsword carry on shoulder/side
-      let swPos = [0.22, 0.72, -0.08], swRot = [-0.45, 0.25, -0.35];
-      let faceExpr = 'neutral';
-
-      if (s === 'idle' || s === 'move') {
-        const moving = s === 'move';
-        sy = 1.0 + Math.sin(t * (moving ? 14 : 3.2)) * (moving ? 0.04 : 0.015);
-        rotX = moving ? 0.14 : 0.02;
-        swPos = [0.28, 0.68, -0.05]; swRot = [-0.65, 0.15, -0.45];
-      } else if (s === 'evade' || s === 'roll') {
-        rotX = s === 'roll' ? p * Math.PI * 2 : 0.25;
-        sy = 0.88;
-        swPos = [-0.10, 0.55, -0.25]; swRot = [-1.2, 0, -0.9];
-      } else if (s === 'guard' || s === 'parry') {
-        faceExpr = 'angry';
-        sy = 0.92; rotX = -0.08;
-        swPos = [0.0, 0.82, 0.42]; swRot = [0.15, 0.0, 1.35];
-      } else if (s === 'chargeHold') {
-        faceExpr = 'angry';
-        sy = 0.86 + Math.sin(t * 36) * 0.02; rotX = -0.18;
-        swPos = [0.15, 0.95, -0.35]; swRot = [-1.35, 0.0, -0.20];
-      } else if (s === 'light' || s === 'comboA' || s === 'comboB' || s === 'comboC' || s === 'chargeLight' || s === 'counter') {
-        faceExpr = 'shout';
-        // Stepped keyframe snap for Street Fighter impact!
-        const snap = p < 0.25 ? 0.0 : (p < 0.55 ? 1.0 : Math.max(0, 1.0 - (p - 0.55) * 2.2));
-        if (s === 'comboB') {
-          rotZ = -0.15 * snap;
-          swPos = [0.05, 0.72, 0.36]; swRot = [1.45, -1.3 + snap * 2.8, 1.2];
-        } else {
-          rotX = 0.28 * snap;
-          swPos = [0.12, 0.82 - snap * 0.32, 0.34]; swRot = [-1.15 + snap * 2.55, 0.1, -0.15];
-        }
-      } else if (s === 'chargeUlt' || s === 'comboUlt') {
-        faceExpr = p < 0.65 ? 'angry' : 'shout';
-        if (p < 0.62) {
-          // Bullet-time airborne lift!
-          const lift = Math.sin((p / 0.62) * Math.PI) * 1.15;
-          player.bodyPivot.position.y = lift;
-          rotX = -0.35 + (p / 0.62) * 0.45;
-          swPos = [0.0, 1.25, -0.15]; swRot = [-1.75, 0, 0];
-        } else {
-          // Explosive slam!
-          player.bodyPivot.position.y = 0;
-          const slamP = Math.min(1, (p - 0.62) / 0.15);
-          rotX = 0.36 * (1 - slamP * 0.4);
-          sy = 0.82 + slamP * 0.18;
-          swPos = [0.0, 0.52, 0.52]; swRot = [1.52, 0, 0];
-        }
-      } else {
-        player.bodyPivot.position.y = 0;
-      }
-      if (s !== 'chargeUlt' && s !== 'comboUlt') player.bodyPivot.position.y = 0;
-
-      // Apply landing squash
-      if (player.landSquash > 0) sy *= (1.0 - player.landSquash * 0.22);
-      sx = 1 / Math.sqrt(Math.max(0.75, sy));
-      player.bodyPivot.scale.set(sx, sy, sx);
-      player.bodyPivot.rotation.set(rotX, 0, rotZ);
-
-      player.swordPivot.position.set(...swPos);
-      player.swordPivot.rotation.set(...swRot);
-      player.sword.faceMat.emissive.setHex(
-        player.chargeTier === 3 ? 0xef4444 : (player.chargeTier === 2 ? 0xf59e0b : (player.chargeTier === 1 ? 0x38bdf8 : 0x000000))
-      );
-
-      // Periodic auto-blink
-      const blink = (t % 3.2) < 0.14;
-      if (player.kills > 0 && s === 'idle' && (t % 4.0) < 0.8) faceExpr = 'closedSmile';
-      paintFace(player.faceCanvas, faceExpr, blink);
-    }
-
     function animate(now) {
       requestAnimationFrame(animate);
       if (document.hidden) return;
@@ -1208,51 +1139,43 @@
       lastTs = now;
       const t = (now - startTs) * 0.001;
 
-      // Dynamic DPR protection on heavy frames
-      if (rawDt > TARGET_FRAME_MS * 0.0015 && currentDpr > 1.0) {
-        currentDpr = 1.0; renderer.setPixelRatio(1.0);
-      }
+      if (rawDt > TARGET_FRAME_MS * 0.0015 && currentDpr > 1.0) { currentDpr = 1.0; renderer.setPixelRatio(1.0); }
+      if (calloutTimer > 0) { calloutTimer -= rawDt; if (calloutTimer <= 0) document.getElementById('moveCallout').classList.remove('show'); }
 
-      if (calloutTimer > 0) {
-        calloutTimer -= rawDt;
-        if (calloutTimer <= 0) document.getElementById('moveCallout').classList.remove('show');
-      }
-
-      // Hitstop freeze
       if (hitstopT > 0) {
-        hitstopT -= rawDt;
-        camShake = Math.max(camShake, 0.10);
-        renderer.render(scene, camera);
-        return;
+        hitstopT -= rawDt; camShake = Math.max(camShake, 0.10);
+        renderer.render(scene, camera); return;
       }
 
       const dt = rawDt * timeScale;
 
-      // Auto-Demo AI (Cinema Showcase of all 10 moves!)
+      // Auto-Demo AI
       if (player.autoDemo && dragons.length > 0) {
         player.demoCooldown -= rawDt;
         let nearest = dragons[0];
         for (const d of dragons) if (d.pos.distanceTo(player.pos) < nearest.pos.distanceTo(player.pos)) nearest = d;
         const dist = nearest.pos.distanceTo(player.pos);
-        if (nearest.aiState === 'telegraph' && nearest.aiT > 0.36 && dist < 3.4) {
+        if (nearest.aiState === 'telegraph' && nearest.aiT > 0.34 && dist < 3.5) {
           triggerGuardOrParry(); player.demoCooldown = 0.45;
         } else if (player.demoCooldown <= 0 && (player.state === 'idle' || player.state === 'move')) {
-          if (player.counterWindow > 0) { startMove('counter'); player.demoCooldown = 0.55; }
-          else if (dist > 3.0) {
-            const dir = tmpV.subVectors(nearest.pos, player.pos).normalize();
-            player.pos.addScaledVector(dir, 5.2 * dt);
+          if (player.counterWindow > 0) { startMove('counter'); player.demoCooldown = 0.52; }
+          else if (dist > 2.6) {
+            const dir = tmpV.subVectors(nearest.pos, player.pos).setY(0).normalize();
+            player.isSprinting = dist > 4.2;
+            player.pos.addScaledVector(dir, (player.isSprinting ? 7.2 : 4.8) * dt);
+            player.walkPhase += dt * (player.isSprinting ? 14.5 : 10.0);
             player.yaw = Math.atan2(dir.x, dir.z);
             player.state = 'move';
           } else {
-            const seq = ['comboA', 'comboB', 'comboC', 'chargeUlt', 'evade', 'chargeLight', 'roll', 'comboUlt'];
+            const seq = ['comboA', 'comboB', 'comboC', 'chargeUlt', 'roll', 'chargeLight', 'evade', 'comboUlt'];
             const pick = seq[Math.floor(Math.random() * seq.length)];
             startMove(pick);
-            player.demoCooldown = pick.includes('Ult') ? 1.8 : 0.6;
+            player.demoCooldown = pick.includes('Ult') ? 1.85 : 0.55;
           }
         }
       }
 
-      // Player Movement (WASD / Virtual Joystick)
+      // Movement (WASD / Virtual Joystick + Shift Sprint)
       let mx = joyVec.x, mz = joyVec.y;
       if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
       if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
@@ -1261,25 +1184,26 @@
       const mLen = Math.hypot(mx, mz);
       if (mLen > 0.08 && (player.state === 'idle' || player.state === 'move')) {
         mx /= Math.max(1, mLen); mz /= Math.max(1, mLen);
+        player.moveDur += dt;
+        player.isSprinting = Boolean(keys['ShiftLeft'] || keys['ShiftRight'] || player.moveDur > 0.65 || mLen > 0.92);
         const cy = Math.cos(camState.yaw), sy = Math.sin(camState.yaw);
-        const wx = mx * cy + mz * sy;
-        const wz = -mx * sy + mz * cy;
-        player.pos.x += wx * 5.6 * dt;
-        player.pos.z += wz * 5.6 * dt;
+        const wx = mx * cy + mz * sy, wz = -mx * sy + mz * cy;
+        const spd = player.isSprinting ? 7.4 : 4.6;
+        player.pos.x += wx * spd * dt;
+        player.pos.z += wz * spd * dt;
+        player.walkPhase += dt * (player.isSprinting ? 15.0 : 10.0);
         player.yaw = Math.atan2(wx, wz);
         player.state = 'move';
       } else if (player.state === 'move' && !player.autoDemo) {
-        player.state = 'idle';
+        player.state = 'idle'; player.moveDur = 0; player.isSprinting = false;
       }
 
-      // Asymmetric Jump Physics (Fast Fall = Zero Floatiness)
+      // Asymmetric Jump Gravity (Zero Floatiness!)
       if (!player.onGround) {
         const g = player.velY > 0 ? 22.0 : 52.0;
         player.velY -= g * rawDt;
         player.pos.y += player.velY * rawDt;
-        if (player.pos.y <= 0) {
-          player.pos.y = 0; player.velY = 0; player.onGround = true; player.landSquash = 1.0;
-        }
+        if (player.pos.y <= 0) { player.pos.y = 0; player.velY = 0; player.onGround = true; player.landSquash = 1.0; }
       }
       if (player.landSquash > 0) player.landSquash = Math.max(0, player.landSquash - rawDt * 6.5);
 
@@ -1290,60 +1214,50 @@
 
       if (player.state === 'chargeHold') {
         player.chargeTime += rawDt;
-        const tier = player.chargeTime > 1.1 ? 3 : (player.chargeTime > 0.7 ? 2 : (player.chargeTime > 0.35 ? 1 : 0));
+        const tier = player.chargeTime > 1.0 ? 3 : (player.chargeTime > 0.65 ? 2 : (player.chargeTime > 0.32 ? 1 : 0));
         if (tier > player.chargeTier) { player.chargeTier = tier; SFX.charge(tier); }
       } else if (player.state !== 'idle' && player.state !== 'move') {
         player.stateT += rawDt;
         const p = player.stateDur > 0 ? player.stateT / player.stateDur : 1;
 
-        // Evade / Roll forward impulse
         if (player.state === 'evade' || player.state === 'roll') {
-          const spd = player.state === 'roll' ? 8.2 : 9.4;
+          const spd = player.state === 'roll' ? 8.6 : 9.4;
           player.pos.x += Math.sin(player.yaw) * spd * rawDt;
           player.pos.z += Math.cos(player.yaw) * spd * rawDt;
         }
-        // Bullet-Time Ultimate Stage transitions
-        if (player.state === 'chargeUlt' || player.state === 'comboUlt') {
-          if (bulletTimeStage === 1) {
-            camState.bulletOrbit += rawDt * 2.1; // 1.0x camera speed while world is 0.16x!
-            if (p >= 0.62) {
-              bulletTimeStage = 2;
-              timeScale = 1.0;
-              SFX.crack();
-              camShake = 0.28;
-              const sx = player.pos.x + Math.sin(player.yaw) * 1.4;
-              const sz = player.pos.z + Math.cos(player.yaw) * 1.4;
-              spawnGroundCrack(sx, sz, 1.35);
-            }
+        if ((player.state === 'chargeUlt' || player.state === 'comboUlt') && bulletTimeStage === 1) {
+          camState.bulletOrbit += rawDt * 2.1;
+          if (p >= 0.62) {
+            bulletTimeStage = 2; timeScale = 1.0; SFX.crack(); camShake = 0.28;
+            spawnGroundCrack(player.pos.x + Math.sin(player.yaw) * 1.4, player.pos.z + Math.cos(player.yaw) * 1.4, 1.35);
           }
         }
         if (player.stateT >= player.stateDur) {
-          player.state = 'idle';
-          player.chargeTier = 0;
-          if (bulletTimeStage > 0) {
-            bulletTimeStage = 0; timeScale = 1.0; camState.bulletOrbit = 0;
-            document.body.classList.remove('bullet-time');
+          if (player.autoComboLeft > 0) {
+            player.autoComboLeft--;
+            if (player.state === 'comboA') { player.comboStep = 2; startMove('comboB'); }
+            else if (player.state === 'comboB') { player.comboStep = 3; startMove('comboC'); }
+            else { player.state = 'idle'; }
+          } else {
+            player.state = 'idle'; player.chargeTier = 0;
+            if (bulletTimeStage > 0) {
+              bulletTimeStage = 0; timeScale = 1.0; camState.bulletOrbit = 0;
+              document.body.classList.remove('bullet-time');
+            }
           }
         }
       }
 
-      // Arena boundary clamp
       const rPl = Math.hypot(player.pos.x, player.pos.z);
-      if (rPl > ARENA_PLAY_R) { player.pos.multiplyScalar(ARENA_PLAY_R / rPl); }
-
+      if (rPl > ARENA_PLAY_R) player.pos.multiplyScalar(ARENA_PLAY_R / rPl);
       player.group.position.copy(player.pos);
       player.group.rotation.y = player.yaw;
-      updatePlayerPose(t);
+      applyNuonuo11BonePose(t);
 
-      // Bell pendulum decay
-      if (player.bellSwing > 0.01) {
-        player.bellPivot.rotation.z = Math.sin(t * 26) * 0.45 * player.bellSwing;
-        player.bellSwing *= 0.94;
-      } else {
-        player.bellPivot.rotation.z = Math.sin(t * 3.5) * 0.06;
-      }
+      if (player.bellSwing > 0.01) { player.bellPivot.rotation.z = Math.sin(t * 26) * 0.45 * player.bellSwing; player.bellSwing *= 0.94; }
+      else player.bellPivot.rotation.z = Math.sin(t * 3.5) * 0.06;
 
-      // Update Blade Ribbon Trail & Hitbox
+      // Blade Ribbon Trail & Swept Hitbox
       player.group.updateMatrixWorld(true);
       const meta = MOVE_META[player.state];
       const isActive = meta && meta.active[1] > 0 && player.stateT >= meta.active[0] && player.stateT <= meta.active[1];
@@ -1351,65 +1265,66 @@
         player.sword.bladeBase.getWorldPosition(tmpBase);
         player.sword.bladeTip.getWorldPosition(tmpTip);
         for (let i = RIBBON_SEGMENTS - 1; i > 0; i--) {
-          ribbonHistory[i].base.copy(ribbonHistory[i - 1].base);
-          ribbonHistory[i].tip.copy(ribbonHistory[i - 1].tip);
+          ribbonHistory[i].base.copy(ribbonHistory[i - 1].base); ribbonHistory[i].tip.copy(ribbonHistory[i - 1].tip);
         }
-        ribbonHistory[0].base.copy(tmpBase);
-        ribbonHistory[0].tip.copy(tmpTip);
+        ribbonHistory[0].base.copy(tmpBase); ribbonHistory[0].tip.copy(tmpTip);
         for (let i = 0; i < RIBBON_SEGMENTS; i++) {
           const idx = i * 6;
           ribbonPos[idx] = ribbonHistory[i].base.x; ribbonPos[idx + 1] = ribbonHistory[i].base.y; ribbonPos[idx + 2] = ribbonHistory[i].base.z;
           ribbonPos[idx + 3] = ribbonHistory[i].tip.x; ribbonPos[idx + 4] = ribbonHistory[i].tip.y; ribbonPos[idx + 5] = ribbonHistory[i].tip.z;
         }
-        ribbonGeo.attributes.position.needsUpdate = true;
-        ribbonMesh.visible = true;
+        ribbonGeo.attributes.position.needsUpdate = true; ribbonMesh.visible = true;
 
-        // Swept Blade Hitbox vs Dragon Hurtbox
         for (const d of dragons) {
           if (d.aiState === 'dead' || player.hitSet.has(d.id)) continue;
           const dCenter = new THREE.Vector3(d.pos.x, 0.85, d.pos.z);
-          if (distPointToSeg(dCenter, tmpBase, tmpTip) <= d.hurtR + 0.35) {
-            player.hitSet.add(d.id);
-            d.hp -= meta.dmg;
-            d.hitFlash = 0.20;
+          if (distPointToSeg(dCenter, tmpBase, tmpTip) <= d.hurtR + 0.40) {
+            player.hitSet.add(d.id); d.hp = Math.max(0, d.hp - meta.dmg); d.hitFlash = 0.20;
             d.dizzyT = meta.dmg >= 40 ? 1.5 : 0.7;
             const kDir = new THREE.Vector3().subVectors(d.pos, player.pos).setY(0).normalize();
             d.knockVel.copy(kDir).multiplyScalar(meta.kb);
-            hitstopT = meta.hitstop || 0.06;
-            camShake = Math.max(camShake, meta.dmg >= 40 ? 0.16 : 0.07);
+            hitstopT = meta.hitstop || 0.06; camShake = Math.max(camShake, meta.dmg >= 40 ? 0.16 : 0.07);
             player.ultGauge = Math.min(100, player.ultGauge + 12);
             SFX.hit(meta.dmg >= 40);
             spawnSparks(d.pos.x, 0.95, d.pos.z, meta.dmg >= 40 ? 0xef4444 : 0xfef08a, 10);
-            if (d.hp <= 0) {
-              d.aiState = 'dead'; d.aiT = 0; player.kills++;
-            }
+            if (d.hp <= 0) { d.aiState = 'dead'; d.aiT = 0; player.kills++; }
           }
         }
       } else {
         ribbonMesh.visible = false;
-        player.sword.bladeBase.getWorldPosition(tmpBase);
-        player.sword.bladeTip.getWorldPosition(tmpTip);
+        player.sword.bladeBase.getWorldPosition(tmpBase); player.sword.bladeTip.getWorldPosition(tmpTip);
         for (const h of ribbonHistory) { h.base.copy(tmpBase); h.tip.copy(tmpTip); }
       }
 
-      // Update 3 Cute Dragons + Spatial Weight Pushbox + Threat Radar
+      // Dragon-vs-Dragon Pushbox Separation (keep 360° flanking spread!)
+      for (let i = 0; i < dragons.length; i++) {
+        for (let j = i + 1; j < dragons.length; j++) {
+          const a = dragons[i], b = dragons[j];
+          if (a.aiState === 'dead' || b.aiState === 'dead') continue;
+          const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
+          const dLen = Math.hypot(dx, dz);
+          const minSep = 1.85;
+          if (dLen < minSep && dLen > 0.001) {
+            const push = (minSep - dLen) * 0.5;
+            const nx = dx / dLen, nz = dz / dLen;
+            a.pos.x -= nx * push; a.pos.z -= nz * push;
+            b.pos.x += nx * push; b.pos.z += nz * push;
+          }
+        }
+      }
+
+      // Update 3 Articulated Cute Dragons + Player Pushbox + Threat Radar
       let warnLeft = false, warnRight = false, warnBack = false;
       const camFwd = new THREE.Vector3(); camera.getWorldDirection(camFwd); camFwd.y = 0; camFwd.normalize();
       const camRight = new THREE.Vector3().crossVectors(camFwd, new THREE.Vector3(0, 1, 0)).normalize();
 
       for (const d of dragons) {
         if (d.aiState === 'dead') {
-          d.aiT += dt;
-          d.root.scale.setScalar(Math.max(0.01, 1.0 - d.aiT * 2.2));
-          if (d.aiT >= 0.55) spawnDragonAtRandomAngle(d);
+          d.aiT += dt; d.root.scale.setScalar(Math.max(0.01, 1.0 - d.aiT * 2.2));
+          if (d.aiT >= 0.55) spawnDragonAtAngle(d, Math.random() * Math.PI * 2, 9.6);
           continue;
         }
-
-        // Knockback damping
-        if (d.knockVel.lengthSq() > 0.01) {
-          d.pos.addScaledVector(d.knockVel, dt);
-          d.knockVel.multiplyScalar(Math.pow(0.04, dt));
-        }
+        if (d.knockVel.lengthSq() > 0.01) { d.pos.addScaledVector(d.knockVel, dt); d.knockVel.multiplyScalar(Math.pow(0.04, dt)); }
         if (d.hitFlash > 0) d.hitFlash -= dt;
         if (d.dizzyT > 0) d.dizzyT -= dt;
 
@@ -1419,39 +1334,28 @@
 
         if (d.dizzyT <= 0.1) {
           if (d.aiState === 'chase') {
-            d.attackCooldown -= dt;
-            d.yaw = Math.atan2(dir.x, dir.z);
-            if (dist > 1.75) {
-              d.pos.addScaledVector(dir, 2.35 * dt);
-            } else if (d.attackCooldown <= 0) {
-              d.aiState = 'telegraph'; d.aiT = 0; d.didHitThisStrike = false;
-            }
+            d.attackCooldown -= dt; d.yaw = Math.atan2(dir.x, dir.z);
+            if (dist > 1.85) d.pos.addScaledVector(dir, 2.55 * dt);
+            else if (d.attackCooldown <= 0) { d.aiState = 'telegraph'; d.aiT = 0; d.didHitThisStrike = false; }
           } else if (d.aiState === 'telegraph') {
             d.aiT += dt;
             if (d.aiT >= 0.65) { d.aiState = 'lunge'; d.aiT = 0; }
-            // Check off-screen threat direction
             const toD = new THREE.Vector3().subVectors(d.pos, player.pos).setY(0).normalize();
             if (toD.dot(camFwd) < 0.25) {
               const sideDot = toD.dot(camRight);
-              if (sideDot < -0.25) warnLeft = true;
-              else if (sideDot > 0.25) warnRight = true;
-              else warnBack = true;
+              if (sideDot < -0.25) warnLeft = true; else if (sideDot > 0.25) warnRight = true; else warnBack = true;
             }
           } else if (d.aiState === 'lunge') {
-            d.aiT += dt;
-            d.pos.addScaledVector(dir, 6.2 * dt);
-            if (!d.didHitThisStrike && dist < 1.55) {
+            d.aiT += dt; d.pos.addScaledVector(dir, 6.2 * dt);
+            if (!d.didHitThisStrike && dist < 1.60) {
               d.didHitThisStrike = true;
               if (player.invulnT <= 0) {
                 const atkDir = new THREE.Vector3().subVectors(d.pos, player.pos).setY(0).normalize();
                 const plFwd = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
-                const inFront = atkDir.dot(plFwd) > 0.10; // ±84 deg frontal guard cone
-                if ((player.state === 'guard' || player.state === 'parry') && inFront) {
-                  SFX.parry(); spawnSparks(player.pos.x, 0.9, player.pos.z, 0x60a5fa, 8);
-                  player.counterWindow = 0.7;
+                if ((player.state === 'guard' || player.state === 'parry') && atkDir.dot(plFwd) > 0.10) {
+                  SFX.parry(); spawnSparks(player.pos.x, 0.9, player.pos.z, 0x60a5fa, 8); player.counterWindow = 0.7;
                 } else {
-                  player.hp = Math.max(10, player.hp - 12);
-                  camShake = 0.12; SFX.hit(false);
+                  player.hp = Math.max(10, player.hp - 12); camShake = 0.12; SFX.hit(false);
                   showCallout('受擊！（可用 Shift 閃避 / 右鍵格擋招架）');
                 }
               }
@@ -1463,31 +1367,30 @@
         // Spatial Weight Pushbox (Mass 1.0 Nuonuo vs Mass 5.0 Dragon, bypassed during Roll!)
         if (player.state !== 'roll' && player.invulnT <= 0) {
           const delta = new THREE.Vector3().subVectors(player.pos, d.pos); delta.y = 0;
-          const dLen = delta.length();
-          const minSep = player.pushR + d.pushR;
+          const dLen = delta.length(), minSep = player.pushR + d.pushR;
           if (dLen < minSep && dLen > 0.001) {
-            const overlap = minSep - dLen;
-            const n = delta.divideScalar(dLen);
-            const totalM = player.mass + d.mass;
+            const overlap = minSep - dLen, n = delta.divideScalar(dLen), totalM = player.mass + d.mass;
             player.pos.addScaledVector(n, overlap * (d.mass / totalM));
             d.pos.addScaledVector(n, -overlap * (player.mass / totalM));
           }
         }
 
-        // Arena clamp & bouncy waddle animation ("屁顛屁顛搖頭晃腦")
         const dr = Math.hypot(d.pos.x, d.pos.z);
         if (dr > ARENA_PLAY_R) d.pos.multiplyScalar(ARENA_PLAY_R / dr);
 
-        const bounce = d.aiState === 'chase' ? Math.abs(Math.sin(t * 7.5 + d.phase)) * 0.18 : 0;
-        const wobble = d.aiState === 'chase' ? Math.sin(t * 7.5 + d.phase) * 0.11 : 0;
+        const bounce = d.aiState === 'chase' ? Math.abs(Math.sin(t * 7.8 + d.phase)) * 0.16 : 0;
         d.root.position.set(d.pos.x, bounce, d.pos.z);
-        d.root.rotation.set(d.aiState === 'telegraph' ? -0.22 : (d.aiState === 'lunge' ? 0.25 : 0), d.yaw, wobble);
+        d.root.rotation.set(0, d.yaw, 0);
+        applyDragon7BonePose(d, t);
 
-        // Eye-roll + Tongue-out + Dizzy Stars
-        d.extras.grp.visible = d.dizzyT > 0;
-        if (d.dizzyT > 0) d.extras.stars.rotation.y = t * 5.0;
+        // Update floating HP bar
+        const hpRatio = Math.max(0.01, d.hp / d.maxHp);
+        d.hpFill.scale.x = hpRatio;
+        d.hpFill.position.x = -(1 - hpRatio) * 0.49;
+        d.hpBarGrp.lookAt(camera.position);
 
-        // Red telegraph / White hit flash
+        d.extrasGrp.visible = d.dizzyT > 0;
+        if (d.dizzyT > 0) d.stars.rotation.y = t * 5.0;
         for (const m of d.mats) {
           if (d.hitFlash > 0) m.emissive.setHex(0xffffff);
           else if (d.aiState === 'telegraph') m.emissive.setHex(Math.sin(t * 28) > 0 ? 0xcc2222 : 0x440000);
@@ -1499,54 +1402,40 @@
       document.getElementById('thRight').classList.toggle('on', warnRight);
       document.getElementById('thBack').classList.toggle('on', warnBack);
 
-      // Update VFX Pools (Cracks, Shards, Sparks)
       for (const c of crackPool) {
         if (c.life > 0) {
           c.life -= rawDt;
           const prog = 1.0 - c.life / c.maxLife;
-          const sc = (0.25 + Math.min(1, prog * 4.5) * 0.75) * (c.mesh.userData.targetScale || 1);
-          c.mesh.scale.setScalar(sc);
+          c.mesh.scale.setScalar((0.25 + Math.min(1, prog * 4.5) * 0.75) * (c.mesh.userData.targetScale || 1));
           c.mesh.material.opacity = c.life < 0.5 ? c.life * 2 : 0.92;
           if (c.life <= 0) c.mesh.visible = false;
         }
       }
       for (const s of shardPool) {
         if (s.life > 0) {
-          s.life -= rawDt; s.vel.y -= 18 * rawDt;
-          s.mesh.position.addScaledVector(s.vel, rawDt);
+          s.life -= rawDt; s.vel.y -= 18 * rawDt; s.mesh.position.addScaledVector(s.vel, rawDt);
           if (s.mesh.position.y < 0.08) { s.mesh.position.y = 0.08; s.vel.y *= -0.35; s.vel.x *= 0.6; s.vel.z *= 0.6; }
           if (s.life <= 0) s.mesh.visible = false;
         }
       }
       for (const s of sparkPool) {
         if (s.life > 0) {
-          s.life -= rawDt; s.vel.y -= 10 * rawDt;
-          s.mesh.position.addScaledVector(s.vel, rawDt);
-          s.mesh.material.opacity = s.life * 2.8;
-          if (s.life <= 0) s.mesh.visible = false;
+          s.life -= rawDt; s.vel.y -= 10 * rawDt; s.mesh.position.addScaledVector(s.vel, rawDt);
+          s.mesh.material.opacity = s.life * 2.8; if (s.life <= 0) s.mesh.visible = false;
         }
       }
 
-      // Arena ambient animations
-      haloRing.rotation.z = t * 0.18;
-      cloudRing.rotation.y = t * 0.015;
-      qiPoints.rotation.y = t * 0.04;
+      haloRing.rotation.z = t * 0.18; cloudRing.rotation.y = t * 0.015; qiPoints.rotation.y = t * 0.04;
 
-      // Camera Follow + Bullet-Time Orbit + Damped Shake
       const effYaw = camState.yaw + camState.bulletOrbit;
-      const effDist = bulletTimeStage === 1 ? camState.dist * 0.72 : camState.dist;
+      const effDist = bulletTimeStage === 1 ? camState.dist * 0.78 : camState.dist;
       let cx = player.pos.x + effDist * Math.cos(camState.pitch) * Math.sin(effYaw);
       let cy = player.pos.y + 0.95 + effDist * Math.sin(camState.pitch);
       let cz = player.pos.z + effDist * Math.cos(camState.pitch) * Math.cos(effYaw);
-      if (camShake > 0.002) {
-        cx += (Math.random() - 0.5) * camShake;
-        cy += (Math.random() - 0.5) * camShake;
-        camShake *= 0.86;
-      }
+      if (camShake > 0.002) { cx += (Math.random() - 0.5) * camShake; cy += (Math.random() - 0.5) * camShake; camShake *= 0.86; }
       camera.position.set(cx, cy, cz);
-      camera.lookAt(player.pos.x, player.pos.y + 0.85, player.pos.z);
+      camera.lookAt(player.pos.x, player.pos.y + 0.72, player.pos.z);
 
-      // Update Top HUD
       document.getElementById('hpBar').style.width = `${(player.hp / player.maxHp) * 100}%`;
       document.getElementById('ultBar').style.width = `${player.ultGauge}%`;
       document.getElementById('scorePill').textContent = `擊破: ${player.kills} ｜ 招架: ${player.parries}`;
