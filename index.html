@@ -390,7 +390,8 @@
       <button id="btnTheme">晨曦</button>
       <button id="btnLock" class="toggle-on">軟鎖定: 開</button>
       <button id="btnTouch" class="toggle-on">手把HUD</button>
-      <button id="btnBlood" class="btn-blood" title="切換 18禁 濺血特效">🔞 關</button>
+      <button id="btnBlood" class="btn-blood on" title="切換 18禁 濺血特效">🔞 開</button>
+      <button id="btnBgm" class="toggle-on" title="0 流量武俠五聲音階背景音樂">🎵 樂: 開</button>
       <button id="btnDevMoves">🛠 測試招式</button>
     </div>
   </div>
@@ -416,7 +417,7 @@
     <div class="joy-zone" id="joyZone"><div class="joy-knob" id="joyKnob"></div></div>
     <div id="portraitMidDock">
       <button id="btnDojoMid">🥋 連技道場</button>
-      <button id="btnBloodMid" class="btn-blood">🔞 18X 關</button>
+      <button id="btnBloodMid" class="btn-blood on">🔞 18X 開</button>
     </div>
     <div class="pad-right abc-arc">
       <button class="tbtn mini-bell" id="btnBellMini" data-g="BELL" title="召喚小白 / 大白"><span class="cd-mask"></span>🔔</button>
@@ -500,7 +501,44 @@
     }
     syncViewportLayout();
     const SFX = (() => {
-      let ctx = null, noiseBuf = null;
+      let ctx = null, noiseBuf = null, bgmEnabled = true, bgmTimer = null, bgmStep = 0;
+      const ZHEN_NOTES = [293.66, 329.63, 369.99, 440.00, 493.88, 587.33, 659.25, 739.99, 880.00];
+      const GUZHENG_SEQ = [0, 3, 4, 5, 3, 2, 0, -1, 3, 5, 6, 7, 5, 4, 3, 2];
+      const XIAO_SEQ    = [5, -1, -1, -1, 7, -1, 6, -1, 5, -1, 3, -1, 4, -1, -1, -1];
+      const DRUM_STEPS  = new Set([0, 6, 8, 12, 14]);
+      function playGuzheng(freq) {
+        if (!ctx || !bgmEnabled || document.hidden) return;
+        const t0 = ctx.currentTime;
+        const osc = ctx.createOscillator(), osc2 = ctx.createOscillator();
+        const flt = ctx.createBiquadFilter(), g = ctx.createGain();
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, t0);
+        osc2.type = 'sine'; osc2.frequency.setValueAtTime(freq * 2, t0);
+        flt.type = 'lowpass'; flt.frequency.setValueAtTime(2400, t0); flt.frequency.exponentialRampToValueAtTime(420, t0 + 0.55);
+        g.gain.setValueAtTime(0.001, t0); g.gain.linearRampToValueAtTime(0.052, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.65);
+        osc.connect(flt); osc2.connect(flt); flt.connect(g).connect(ctx.destination);
+        osc.start(t0); osc2.start(t0); osc.stop(t0 + 0.68); osc2.stop(t0 + 0.68);
+      }
+      function playXiao(freq) {
+        if (!ctx || !bgmEnabled || document.hidden) return;
+        const t0 = ctx.currentTime;
+        const osc = ctx.createOscillator(), vib = ctx.createOscillator(), vg = ctx.createGain(), g = ctx.createGain();
+        osc.type = 'sine'; osc.frequency.setValueAtTime(freq, t0);
+        vib.type = 'sine'; vib.frequency.setValueAtTime(5.2, t0);
+        vg.gain.setValueAtTime(3.2, t0); vib.connect(vg).connect(osc.frequency);
+        g.gain.setValueAtTime(0.001, t0); g.gain.linearRampToValueAtTime(0.036, t0 + 0.14); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.85);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(t0); vib.start(t0); osc.stop(t0 + 0.88); vib.stop(t0 + 0.88);
+      }
+      function startBgmLoop() {
+        if (bgmTimer || !bgmEnabled) return;
+        bgmTimer = setInterval(() => {
+          if (!ctx || ctx.state !== 'running' || !bgmEnabled || document.hidden) return;
+          const s = bgmStep % 16; bgmStep++;
+          const gz = GUZHENG_SEQ[s]; if (gz >= 0) playGuzheng(ZHEN_NOTES[gz]);
+          const xo = XIAO_SEQ[s]; if (xo >= 0) playXiao(ZHEN_NOTES[xo]);
+          if (DRUM_STEPS.has(s)) tone(92, 38, 0.22, 'sine', 0.095);
+        }, 268);
+      }
       function ensure() {
         if (!ctx) {
           const AC = window.AudioContext || window.webkitAudioContext;
@@ -513,6 +551,7 @@
           }
         }
         if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+        if (ctx && bgmEnabled) startBgmLoop();
         return ctx;
       }
       function tone(f0, f1, dur, type = 'triangle', gainPeak = 0.14, start = 0) {
@@ -571,6 +610,11 @@
         bullet: () => tone(420, 95, 0.55, 'sine', 0.16),
         bell:   () => { tone(1760, 1740, 0.42, 'sine', 0.14); tone(2640, 2600, 0.32, 'sine', 0.09, 0.05); },
         charge: (tier) => tone(220 + tier * 110, 320 + tier * 140, 0.12, 'sine', 0.08),
+        toggleBgm: () => {
+          bgmEnabled = !bgmEnabled;
+          if (bgmEnabled) { ensure(); startBgmLoop(); }
+          return bgmEnabled;
+        },
       };
     })();
     const ARENA_RADIUS = 11.5;
@@ -1329,6 +1373,8 @@
       return { mesh: m, vel: new THREE.Vector3(), life: 0 };
     });
     function spawnBloodDecal(x, z, scale = 1.0) {
+      const maxR = ARENA_RADIUS - 0.60 * scale;
+      if (Math.hypot(x, z) > maxR) return;
       let slot = bloodDecalPool.find(b => b.life <= 0);
       if (!slot) slot = bloodDecalPool.reduce((a, b) => (a.life < b.life ? a : b));
       slot.mesh.position.set(x, 0.022, z);
@@ -1400,7 +1446,7 @@
       fullQiCheckT: 0, demoBuildFullQi: true, demoFullQiRolls: 0,
       chargeTime: 0, chargeTier: 0, hitSet: new Set(),
       invulnT: 0, landSquash: 0, bellSwing: 0,
-      kills: 0, parries: 0, autoDemo: false, demoCooldown: 0.35, softLock: true, bloodFX: false,
+      kills: 0, parries: 0, autoDemo: false, demoCooldown: 0.35, softLock: true, bloodFX: true,
     };
     player.rollPivot.position.set(0, 0.62, 0);
     player.group.add(player.rollPivot);
@@ -2534,6 +2580,12 @@
     };
     document.getElementById('btnDojoMid').onclick = () => document.getElementById('btnDojo').click();
     document.getElementById('btnBloodMid').onclick = () => document.getElementById('btnBlood').click();
+    document.getElementById('btnBgm').onclick = (e) => {
+      const on = SFX.toggleBgm();
+      e.currentTarget.textContent = on ? '🎵 樂: 開' : '🎵 樂: 關';
+      e.currentTarget.classList.toggle('toggle-on', on);
+      showCallout(on ? '🎵 武當古箏洞簫 BGM：已開啟（0 流量即時合成）' : '🎵 武當 BGM：已靜音');
+    };
     syncViewportLayout();
     const _poleR = new THREE.Vector3(-0.55, -0.65, -0.52).normalize();
     const _poleL = new THREE.Vector3(0.55, -0.65, -0.52).normalize();
@@ -3538,11 +3590,12 @@
           b.life -= rawDt;
           b.vel.y -= 16.5 * rawDt;
           b.mesh.position.addScaledVector(b.vel, rawDt);
-          if (b.mesh.position.y <= 0.03) {
+          if (b.mesh.position.y <= 0.03 && Math.hypot(b.mesh.position.x, b.mesh.position.z) <= ARENA_RADIUS - 0.35) {
             if (Math.random() < 0.25) spawnBloodDecal(b.mesh.position.x, b.mesh.position.z, 0.38);
             b.life = 0;
             b.mesh.visible = false;
-          } else if (b.life <= 0) {
+          } else if (b.mesh.position.y < -3.0 || b.life <= 0) {
+            b.life = 0;
             b.mesh.visible = false;
           }
         }
