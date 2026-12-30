@@ -240,7 +240,7 @@
 
     const IN_KNIGHT_DEMO = location.pathname.includes('/knight3d_demo/');
     const ASSETS = {
-      nuonuo: IN_KNIGHT_DEMO ? './assets/models/face_lab/female_nuonuo_rigged.glb?v=mhw_master6' : './models/female_nuonuo_rigged.glb?v=mhw_master6',
+      nuonuo: IN_KNIGHT_DEMO ? './assets/models/face_lab/female_nuonuo_rigged.glb?v=mhw_master7' : './models/female_nuonuo_rigged.glb?v=mhw_master7',
       hair:   IN_KNIGHT_DEMO ? './assets/models/hair/hair_f01_nuonuo_fitted.glb' : './models/hair/hair_f01_nuonuo_fitted.glb',
       dragon: IN_KNIGHT_DEMO ? './assets/models/face_lab/q_gold_dragon_rigged.glb' : './models/q_gold_dragon_rigged.glb',
     };
@@ -553,54 +553,146 @@
     // =========================================================================
     // 3. True 3D Sculpted Xianxia Greatsword (Zero Box Artifacts!)
     // =========================================================================
+    // 3. 1:1 Heavy Xuan-Iron Greatsword (玄鐵重劍 - Matte Iron & Leather Wrap)
+    // =========================================================================
+    function createXuanIronTextures() {
+      const W = 512, H = 1024;
+      const cA = document.createElement('canvas'); cA.width = W; cA.height = H;
+      const gA = cA.getContext('2d');
+      const cB = document.createElement('canvas'); cB.width = W; cB.height = H;
+      const gB = cB.getContext('2d');
+
+      // Matte weathered charcoal-slate iron base
+      const grad = gA.createLinearGradient(0, 0, W, 0);
+      grad.addColorStop(0.00, '#5a636e'); // worn beveled edge
+      grad.addColorStop(0.14, '#363d46');
+      grad.addColorStop(0.50, '#2a3038'); // dark central fuller
+      grad.addColorStop(0.86, '#363d46');
+      grad.addColorStop(1.00, '#5a636e');
+      gA.fillStyle = grad; gA.fillRect(0, 0, W, H);
+
+      gB.fillStyle = '#808080'; gB.fillRect(0, 0, W, H);
+
+      // Hammered dark-iron mottling & weathered grain
+      for (let i = 0; i < 420; i++) {
+        const x = (Math.sin(i * 12.9898) * 0.5 + 0.5) * W;
+        const y = (Math.cos(i * 78.233) * 0.5 + 0.5) * H;
+        const r = 8 + (i % 24);
+        const shade = (i % 2 === 0) ? 'rgba(20, 24, 30, 0.18)' : 'rgba(110, 122, 136, 0.12)';
+        gA.fillStyle = shade;
+        gA.beginPath(); gA.ellipse(x, y, r, r * 1.4, 0, 0, Math.PI * 2); gA.fill();
+        gB.fillStyle = (i % 2 === 0) ? 'rgba(40,40,40,0.20)' : 'rgba(210,210,210,0.16)';
+        gB.beginPath(); gB.ellipse(x, y, r * 0.8, r * 1.1, 0, 0, Math.PI * 2); gB.fill();
+      }
+
+      // Recessed dark central fuller + subtle etched ancient scroll markings
+      gA.fillStyle = 'rgba(18, 22, 28, 0.55)';
+      gA.fillRect(W * 0.43, H * 0.08, W * 0.14, H * 0.72);
+      gB.fillStyle = '#383838';
+      gB.fillRect(W * 0.44, H * 0.08, W * 0.12, H * 0.72);
+
+      gA.strokeStyle = 'rgba(130, 145, 162, 0.28)';
+      gA.lineWidth = 3;
+      gB.strokeStyle = 'rgba(30, 30, 30, 0.55)';
+      gB.lineWidth = 3;
+      for (let i = 0; i < 8; i++) {
+        const y = H * (0.14 + i * 0.08);
+        for (const ctx of [gA, gB]) {
+          ctx.beginPath();
+          ctx.moveTo(W * 0.46, y);
+          ctx.lineTo(W * 0.54, y + 14);
+          ctx.moveTo(W * 0.50, y - 6);
+          ctx.lineTo(W * 0.50, y + 22);
+          ctx.stroke();
+        }
+      }
+
+      // Authentic edge battle nicks & scratches
+      for (let i = 0; i < 28; i++) {
+        const side = (i % 2 === 0) ? 0 : W - 26;
+        const y = H * (0.08 + ((i * 37) % 82) / 100);
+        gA.fillStyle = 'rgba(15, 18, 22, 0.75)';
+        gA.fillRect(side, y, 26, 4);
+        gB.fillStyle = '#181818';
+        gB.fillRect(side, y, 26, 5);
+      }
+
+      const map = new THREE.CanvasTexture(cA); map.colorSpace = THREE.SRGBColorSpace;
+      const bumpMap = new THREE.CanvasTexture(cB);
+      return { map, bumpMap };
+    }
+
+    function createLeatherWrapTexture() {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const g = c.getContext('2d');
+      g.fillStyle = '#4e311d'; g.fillRect(0, 0, 256, 256);
+      for (let y = -128; y < 384; y += 28) {
+        g.strokeStyle = '#734b2f'; g.lineWidth = 18;
+        g.beginPath(); g.moveTo(0, y); g.lineTo(256, y + 96); g.stroke();
+        g.strokeStyle = '#2b180c'; g.lineWidth = 4;
+        g.beginPath(); g.moveTo(0, y + 10); g.lineTo(256, y + 106); g.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 2); tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
     function buildSculpted3DGreatsword() {
       const grp = new THREE.Group(); // Origin = hilt grip!
+      const ironTex = createXuanIronTextures();
+      const leatherTex = createLeatherWrapTexture();
 
-      // Tapered beveled blade silhouette
+      // Broad, thick heavy iron slab blade matching Nuonuo's Xuan-Iron Greatsword
       const bladeShape = new THREE.Shape();
-      bladeShape.moveTo(-0.11, 0.14);
-      bladeShape.lineTo(0.11, 0.14);
-      bladeShape.lineTo(0.15, 1.28);
+      bladeShape.moveTo(-0.135, 0.14);
+      bladeShape.lineTo(0.135, 0.14);
+      bladeShape.lineTo(0.145, 1.30);
       bladeShape.lineTo(0.0, 1.62);
-      bladeShape.lineTo(-0.15, 1.28);
+      bladeShape.lineTo(-0.145, 1.30);
       bladeShape.closePath();
 
       const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, {
-        depth: 0.022, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.015, bevelSegments: 1,
+        depth: 0.042, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.018, bevelSegments: 1,
       });
-      bladeGeo.translate(0, 0, -0.011);
+      bladeGeo.translate(0, 0, -0.021);
+      // Clean planar UV mapping onto blade faces (u across width [-0.16..0.16], v along length [0.14..1.62])
+      const posAttr = bladeGeo.attributes.position;
+      const uvArr = new Float32Array(posAttr.count * 2);
+      for (let i = 0; i < posAttr.count; i++) {
+        uvArr[i * 2] = (posAttr.getX(i) + 0.165) / 0.33;
+        uvArr[i * 2 + 1] = Math.max(0, Math.min(1, (posAttr.getY(i) - 0.14) / 1.48));
+      }
+      bladeGeo.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+
       const bladeMat = new THREE.MeshStandardMaterial({
-        color: 0x3b4859, metalness: 0.62, roughness: 0.30, emissive: new THREE.Color(0x000000),
+        map: ironTex.map, bumpMap: ironTex.bumpMap, bumpScale: 0.025,
+        color: 0xffffff, metalness: 0.48, roughness: 0.54, emissive: new THREE.Color(0x000000),
       });
       const bladeMesh = new THREE.Mesh(bladeGeo, bladeMat);
 
-      // Golden central fuller spine + 3 cyan jade inlays
-      const ridgeMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.70, roughness: 0.28 });
-      const ridgeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.036, 1.18, 0.052), ridgeMat);
-      ridgeMesh.position.y = 0.78;
+      // Subtle dark-iron central spine rib (matte weathered iron, no flashy gold!)
+      const darkIronMat = new THREE.MeshStandardMaterial({ color: 0x262b33, metalness: 0.52, roughness: 0.58 });
+      const spineMesh = new THREE.Mesh(new THREE.BoxGeometry(0.042, 1.12, 0.072), darkIronMat);
+      spineMesh.position.y = 0.72;
 
-      const jadeMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-      for (const y of [0.42, 0.78, 1.14]) {
-        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), jadeMat);
-        gem.scale.set(0.8, 1.2, 0.7);
-        gem.position.set(0, y, 0);
-        grp.add(gem);
-      }
-
-      // Bronze crossguard + wrapped hilt + pommel
-      const guardMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.075, 0.095), ridgeMat);
+      // Chunky squared-off dark-iron crossguard + leather-wrapped handle + blocky iron pommel
+      const guardMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.095, 0.105), darkIronMat);
       guardMesh.position.y = 0.13;
-      const hiltMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.038, 0.32, 8), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.75 }));
-      hiltMesh.position.y = -0.04;
-      const pommelMesh = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), ridgeMat);
-      pommelMesh.position.y = -0.22;
+      const hiltMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.040, 0.044, 0.34, 10),
+        new THREE.MeshStandardMaterial({ map: leatherTex, roughness: 0.82, metalness: 0.05 })
+      );
+      hiltMesh.position.y = -0.05;
+      const pommelMesh = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.095, 0.115), darkIronMat);
+      pommelMesh.position.y = -0.24;
 
-      grp.add(bladeMesh, ridgeMesh, guardMesh, hiltMesh, pommelMesh);
+      grp.add(bladeMesh, spineMesh, guardMesh, hiltMesh, pommelMesh);
 
       const bladeBase = new THREE.Object3D(); bladeBase.position.set(0, 0.18, 0);
       const bladeTip = new THREE.Object3D(); bladeTip.position.set(0, 1.62, 0);
       const hiltAnchor = new THREE.Object3D(); hiltAnchor.position.set(0, -0.02, 0);
-      const offhandAnchor = new THREE.Object3D(); offhandAnchor.position.set(0, -0.14, 0);
+      const offhandAnchor = new THREE.Object3D(); offhandAnchor.position.set(0, -0.15, 0);
       grp.add(bladeBase, bladeTip, hiltAnchor, offhandAnchor);
 
       return { group: grp, bladeMat, bladeBase, bladeTip, hiltAnchor, offhandAnchor };
@@ -768,6 +860,44 @@
     );
     playerShadow.rotation.x = -Math.PI / 2; playerShadow.position.y = 0.015;
     scene.add(playerShadow);
+
+    // MMO-RPG Underfoot 3D Donut Qi Ring (tracks player.ultGauge 0..100 around Nuonuo's feet!)
+    const qiDonutMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { uQi: { value: 0.4 }, uFlash: { value: 0.0 }, uTime: { value: 0.0 } },
+      vertexShader: `
+        varying vec2 vPos;
+        void main() {
+          vPos = position.xy;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uQi;
+        uniform float uFlash;
+        uniform float uTime;
+        varying vec2 vPos;
+        void main() {
+          float ang = atan(-vPos.x, vPos.y);
+          float frac = mod(ang + 6.2831853, 6.2831853) / 6.2831853;
+          float filled = step(frac, clamp(uQi, 0.0, 1.0));
+          float r = length(vPos);
+          float edgeSoft = smoothstep(0.61, 0.635, r) * (1.0 - smoothstep(0.765, 0.79, r));
+          vec3 colEmpty = vec3(0.08, 0.13, 0.22);
+          vec3 colLow   = vec3(0.22, 0.74, 0.97);
+          vec3 colMid   = vec3(0.98, 0.75, 0.14);
+          vec3 colHigh  = vec3(1.00, 0.88, 0.28) + 0.14 * sin(uTime * 7.0);
+          vec3 colFill  = uQi >= 0.65 ? colHigh : (uQi >= 0.45 ? colMid : colLow);
+          vec3 col = mix(colEmpty, colFill, filled);
+          col = mix(col, vec3(0.95, 0.22, 0.22), clamp(uFlash, 0.0, 1.0));
+          float alpha = mix(0.42, 0.92, filled) * edgeSoft;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+    const qiDonutMesh = new THREE.Mesh(new THREE.RingGeometry(0.61, 0.79, 56), qiDonutMat);
+    qiDonutMesh.rotation.x = -Math.PI / 2; qiDonutMesh.position.y = 0.024;
+    scene.add(qiDonutMesh);
 
     // Round 2: Pre-allocated Floating Damage / CRIT / PARRY Sprite Pool (10 slots, zero GC)
     const dmgPool = Array.from({ length: 10 }, () => {
@@ -960,7 +1090,7 @@
       const toT = _vB.subVectors(targetInRoot, S);
       const rawDist = toT.length();
       const maxReach = (upperLen + foreLen) * 0.95;
-      const minReach = Math.abs(upperLen - foreLen) + 0.04;
+      const minReach = (upperLen + foreLen) * 0.78; // Prevents hairpin sleeve fold/deformation!
       const d = Math.max(minReach, Math.min(maxReach, rawDist));
       const dir = rawDist > 1e-5 ? toT.divideScalar(rawDist) : _vB.set(0, -1, 0);
 
@@ -1399,6 +1529,7 @@
         showCallout(`氣力不足（需 ${cost}／目前 ${Math.floor(player.ultGauge)}），請以平砍或招架蓄氣`);
         const ub = document.getElementById('ultBar');
         if (ub) { ub.style.background = '#ef4444'; setTimeout(() => { ub.style.background = ''; }, 240); }
+        qiDonutMat.uniforms.uFlash.value = 1.0;
         return;
       }
       if (cost > 0) player.ultGauge = Math.max(0, player.ultGauge - cost);
@@ -1608,8 +1739,8 @@
     // =========================================================================
     // 8. Character-Space 11-Bone Kinematics + Weapon-Driven 2-Bone Arm IK
     // =========================================================================
-    const _poleR = new THREE.Vector3(-0.65, -0.25, -0.75).normalize();
-    const _poleL = new THREE.Vector3(0.65, -0.25, -0.75).normalize();
+    const _poleR = new THREE.Vector3(-0.55, -0.65, -0.52).normalize();
+    const _poleL = new THREE.Vector3(0.55, -0.65, -0.52).normalize();
     const _wPosTmp = new THREE.Vector3();
 
     function evalSlashCurve(p) {
@@ -1738,21 +1869,21 @@
         solveTwoBoneArmIK('rightUpperArm', 'rightForearm', qTorWorld, hiltTarget, poleR, player.armLen.ru, player.armLen.rf, 1.0);
 
         const twoHanded = !(s === 'idle' || s === 'move' || s === 'roll' || !player.onGround) || (s === 'spinDrag') || (s === 'evade');
-        let leftTarget;
         if (twoHanded) {
-          leftTarget = player.sword.offhandAnchor.getWorldPosition(new THREE.Vector3());
+          const leftTarget = player.sword.offhandAnchor.getWorldPosition(new THREE.Vector3());
           nRoot.worldToLocal(leftTarget);
-        } else {
-          const torsoInRoot = b.torso.getWorldPosition(new THREE.Vector3());
-          nRoot.worldToLocal(torsoInRoot);
-          const st = s === 'move' ? Math.sin(player.walkPhase) : 0;
-          const off = s === 'evade'
-            ? new THREE.Vector3(0.16, 0.08, 0.28)
-            : new THREE.Vector3(0.26, -0.06 + st * 0.08, 0.10 - st * 0.20);
-          leftTarget = torsoInRoot.add(off.applyQuaternion(qTorCum));
+          const poleL = _poleL.clone().applyQuaternion(qTorCum);
+          solveTwoBoneArmIK('leftUpperArm', 'leftForearm', qTorWorld, leftTarget, poleL, player.armLen.lu, player.armLen.lf, 1.0);
+        } else if (b.leftUpperArm && b.leftForearm) {
+          // Relaxed natural character-space swing on free left arm (zero IK elbow crush!)
+          const st = s === 'move' ? Math.sin(player.walkPhase) : Math.sin(t * 1.9) * 0.12;
+          _eul.set(0.18 - st * 0.42, 0.05, 0.22, 'YXZ');
+          const qLUWorld = qTorCum.clone().multiply(new THREE.Quaternion().setFromEuler(_eul)).multiply(bq.leftUpperArm);
+          setBoneWorldQ(b.leftUpperArm, qTorWorld, qLUWorld, 1.0);
+          _eul.set(-0.22, 0.0, 0.0, 'YXZ');
+          const qLFWorld = qTorCum.clone().multiply(new THREE.Quaternion().setFromEuler(_eul)).multiply(bq.leftForearm);
+          setBoneWorldQ(b.leftForearm, qLUWorld, qLFWorld, 1.0);
         }
-        const poleL = _poleL.clone().applyQuaternion(qTorCum);
-        solveTwoBoneArmIK('leftUpperArm', 'leftForearm', qTorWorld, leftTarget, poleL, player.armLen.lu, player.armLen.lf, 1.0);
 
         player.sword.bladeMat.emissive.setHex(
           player.chargeTier === 3 ? 0xef4444 : (player.chargeTier === 2 ? 0xf59e0b : (player.chargeTier === 1 ? 0x38bdf8 : 0x000000))
@@ -2263,6 +2394,11 @@
       playerShadow.position.set(player.pos.x, 0.015, player.pos.z);
       playerShadow.scale.setScalar(sScale);
       playerShadow.material.opacity = Math.max(0.25, 0.85 - pHeight * 0.35);
+
+      qiDonutMesh.position.set(player.pos.x, 0.024, player.pos.z);
+      qiDonutMat.uniforms.uQi.value = player.ultGauge / 100;
+      qiDonutMat.uniforms.uTime.value = t;
+      if (qiDonutMat.uniforms.uFlash.value > 0) qiDonutMat.uniforms.uFlash.value = Math.max(0, qiDonutMat.uniforms.uFlash.value - rawDt * 4.2);
 
       if (player.bellSwing > 0.01) { player.bellPivot.rotation.z = Math.sin(t * 26) * 0.45 * player.bellSwing; player.bellSwing *= 0.94; }
       else player.bellPivot.rotation.z = Math.sin(t * 3.5) * 0.06;
