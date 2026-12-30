@@ -1312,6 +1312,7 @@
       comboStep: 0, comboWindow: 0, autoComboLeft: 0, counterWindow: 0,
       tackleChainWindow: 0, cLinkWindow: 0, cHolding: false, cHoldT: 0, cBellFired: false, chargeFromTackle: false,
       parryCooldown: 0, rollCooldown: 0, _doubleRollLeft: 0, demoBellTimer: 15.0, bellCount: 0,
+      fullQiCheckT: 0, demoBuildFullQi: true, demoFullQiRolls: 0,
       chargeTime: 0, chargeTier: 0, hitSet: new Set(),
       invulnT: 0, landSquash: 0, bellSwing: 0,
       kills: 0, parries: 0, autoDemo: false, demoCooldown: 0.35, softLock: true,
@@ -1518,6 +1519,25 @@
       // Weapon-Driven Greatsword Mount in nRoot space (zero tilted forearm axes!)
       player.sword.group.scale.setScalar(1.06);
       player.weaponMount.add(player.sword.group);
+      const inkSpiritSword = player.sword.group.clone(true);
+      const inkSpiritMat = new THREE.MeshBasicMaterial({
+        color: 0x334155, transparent: true, opacity: 0.48, depthWrite: false, side: THREE.DoubleSide
+      });
+      const inkEdgeMat = new THREE.MeshBasicMaterial({
+        color: 0xcbd5e1, transparent: true, opacity: 0.36, depthWrite: false, blending: THREE.AdditiveBlending
+      });
+      inkSpiritSword.traverse((o) => {
+        if (o.isMesh) {
+          o.material = inkSpiritMat;
+          const halo = new THREE.Mesh(o.geometry, inkEdgeMat);
+          halo.scale.set(1.08, 1.02, 1.15);
+          o.add(halo);
+        }
+      });
+      inkSpiritSword.visible = false;
+      player.weaponMount.add(inkSpiritSword);
+      player.inkSpiritSword = inkSpiritSword;
+      player.inkSpiritMat = inkSpiritMat;
       nRoot.add(player.weaponMount);
 
       // Register Blender-baked MHW Great Sword AnimationClips if present
@@ -1993,7 +2013,9 @@
       st.flightDur = Math.max(0.24, Math.min(0.65, dist / 15.8));
       st.flightT = 0;
       st.swordPhase = 'flyingOut';
+      player.demoBuildFullQi = false;
       player.sword.group.visible = false;
+      if (player.inkSpiritSword) player.inkSpiritSword.visible = true;
       st.thrownMesh.position.copy(st.startPos);
       st.thrownMesh.visible = true;
       SFX.slash(true);
@@ -2961,9 +2983,23 @@
           if (player.isSprinting) spawnSparks(tmpTip.x, 0.08, tmpTip.z, 0xfde047, 2);
         }
           } else {
-            const rawSeq = ['comboA', 'comboB', 'comboC', 'chargeUlt', 'roll', 'chargeLight', 'evade', 'comboUlt', 'spinDrag'];
-            const seq = rawSeq.filter(mv => player.ultGauge >= (MOVE_META[mv]?.cost || 0) && (mv !== 'roll' || player.rollCooldown <= 0));
-            const pick = seq[Math.floor(Math.random() * seq.length)] || 'comboA';
+            if (player.ultGauge < 30) { player.demoBuildFullQi = true; player.demoFullQiRolls = 0; }
+            let pick = 'comboA';
+            if (player.demoBuildFullQi && player.ultGauge < 99.5) {
+              // Build cleanly up to 100 Qi using 0-cost combos so Auto-Demo actually reaches full Qi!
+              const buildSeq = ['comboA', 'comboB', 'comboC', 'light'];
+              pick = buildSeq[Math.floor(Math.random() * buildSeq.length)];
+            } else if (player.demoBuildFullQi && player.ultGauge >= 99.5 && !inkTaijiState.taijiActive && player.demoFullQiRolls < 8) {
+              // Stay at 100 Qi using 0-cost combos so the authentic 1/8 Full-Qi auto-proc rolls naturally!
+              player.demoFullQiRolls++;
+              const holdSeq = ['comboA', 'comboB', 'comboC'];
+              pick = holdSeq[Math.floor(Math.random() * holdSeq.length)];
+            } else {
+              player.demoBuildFullQi = false;
+              const rawSeq = ['comboA', 'comboB', 'comboC', 'chargeUlt', 'roll', 'chargeLight', 'evade', 'comboUlt', 'spinDrag'];
+              const seq = rawSeq.filter(mv => player.ultGauge >= (MOVE_META[mv]?.cost || 0) && (mv !== 'roll' || player.rollCooldown <= 0));
+              pick = seq[Math.floor(Math.random() * seq.length)] || 'comboA';
+            }
             startMove(pick);
             player.demoCooldown = pick.includes('Ult') ? 1.15 : (pick === 'spinDrag' ? 2.05 : 0.72);
           }
@@ -3036,6 +3072,15 @@
         }
       }
       if (dojoState.active) player.ultGauge = 100;
+      if (player.ultGauge >= 99.5 && inkTaijiState.swordPhase === 'idle' && !inkTaijiState.taijiActive && (player.state === 'idle' || player.state === 'move')) {
+        player.fullQiCheckT += rawDt;
+        if (player.fullQiCheckT >= 1.0) {
+          player.fullQiCheckT = 0;
+          if (Math.random() < 0.125) triggerInkTaijiThrow();
+        }
+      } else {
+        player.fullQiCheckT = 0;
+      }
 
       const playerDt = (bulletTimeStage === 1) ? rawDt * 0.85 : rawDt;
       if (player.state === 'idle') {
@@ -3608,8 +3653,12 @@
         const arcH = Math.max(1.8, st.startPos.distanceTo(st.endPos) * 0.32);
         st.thrownMesh.position.lerpVectors(st.startPos, st.endPos, u);
         st.thrownMesh.position.y += 4 * u * (1 - u) * arcH;
-        const dirYaw = Math.atan2(st.endPos.x - st.startPos.x, st.endPos.z - st.startPos.z);
-        st.thrownMesh.rotation.set(u * Math.PI * 3.0, dirYaw, 0.25);
+        const velDir = new THREE.Vector3().subVectors(st.endPos, st.startPos);
+        velDir.y += 4 * (1 - 2 * u) * arcH;
+        if (velDir.lengthSq() > 1e-6) {
+          velDir.normalize();
+          st.thrownMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), velDir);
+        }
         if (Math.random() < 0.65) spawnSparks(st.thrownMesh.position.x, st.thrownMesh.position.y, st.thrownMesh.position.z, 0x334155, 1);
 
         if (u >= 1) {
@@ -3637,13 +3686,21 @@
         player.weaponMount.getWorldPosition(tmpBase);
         st.thrownMesh.position.lerpVectors(st.endPos, tmpBase, ease);
         st.thrownMesh.position.y += Math.sin(u * Math.PI) * 0.65;
-        st.thrownMesh.rotation.set(-u * Math.PI * 2.5, player.yaw, 0.15);
+        const retDir = new THREE.Vector3().subVectors(tmpBase, st.endPos);
+        retDir.y += Math.cos(u * Math.PI) * 0.65 * Math.PI;
+        if (retDir.lengthSq() > 1e-6) {
+          st.thrownMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), retDir.normalize());
+        }
         if (u >= 1) {
           st.thrownMesh.visible = false;
           player.sword.group.visible = true;
+          if (player.inkSpiritSword) player.inkSpiritSword.visible = false;
           st.swordPhase = 'idle';
           spawnSparks(tmpBase.x, tmpBase.y, tmpBase.z, 0xfde047, 8);
         }
+      }
+      if (player.inkSpiritSword && player.inkSpiritSword.visible && player.inkSpiritMat) {
+        player.inkSpiritMat.opacity = 0.40 + 0.14 * Math.sin(t * 28);
       }
 
       if (inkTaijiState.taijiActive) {
