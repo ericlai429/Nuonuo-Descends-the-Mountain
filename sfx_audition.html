@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>武當玄鐵巨劍｜8 組揮擊＆打擊音效試聽台</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100dvh;
+      background: radial-gradient(circle at 50% 0%, #162238 0%, #0a0f1c 75%);
+      color: #f1f5f9;
+      font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+      padding: max(16px, env(safe-area-inset-top)) 14px max(28px, env(safe-area-inset-bottom));
+    }
+    .wrap { max-width: 820px; margin: 0 auto; }
+    h1 { font-size: 18px; color: #fde047; margin-bottom: 4px; }
+    .sub { font-size: 12.5px; color: #94a3b8; margin-bottom: 14px; line-height: 1.5; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+    .card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1.5px solid rgba(148, 163, 184, 0.28);
+      border-radius: 12px;
+      padding: 12px;
+      transition: border-color 0.15s, transform 0.1s;
+    }
+    .card.checked { border-color: #fde047; box-shadow: 0 0 14px rgba(253, 224, 71, 0.2); }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+    .title { font-size: 14px; font-weight: 800; color: #fef08a; }
+    .desc { font-size: 11.5px; color: #cbd5e1; margin-bottom: 10px; line-height: 1.4; min-height: 32px; }
+    .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    button {
+      background: #1e293b; color: #f8fafc; border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 8px; padding: 7px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    button.main { background: linear-gradient(135deg, #b45309, #d97706); border-color: #fde047; color: #fff; flex: 1; }
+    button:active { transform: scale(0.96); }
+    label.pick { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #93c5fd; cursor: pointer; white-space: nowrap; }
+    input[type="checkbox"] { width: 17px; height: 17px; accent-color: #fde047; }
+    .summary {
+      margin-top: 14px; padding: 10px 12px; border-radius: 10px;
+      background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(253, 224, 71, 0.35);
+      font-size: 12.5px; color: #fde68a;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>⚔️ 玄鐵巨劍｜8 組揮擊＆打擊音效試聽台</h1>
+    <div class="sub">點擊各張卡片試聽「揮劍破風 + 命中打擊」實戰手感（支援 iPhone 點擊播放），勾選喜歡的編號後回對話複選即可替換！</div>
+    <div class="grid" id="grid"></div>
+    <div class="summary" id="summary">已勾選偏好：尚未選擇（可複選多組分別對應輕揮／重斬／斬殺）</div>
+  </div>
+
+  <script type="module">
+    let ctx = null, noiseBuf = null;
+    function getCtx() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        ctx = new AC();
+        const len = Math.floor(ctx.sampleRate * 1.2);
+        noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    }
+
+    function playNoise({ start = 0, dur = 0.2, type = 'bandpass', f0 = 600, f1 = 200, q = 1.6, gain = 0.35 }) {
+      const c = getCtx(), t0 = c.currentTime + start;
+      const src = c.createBufferSource(); src.buffer = noiseBuf;
+      const flt = c.createBiquadFilter(); flt.type = type;
+      flt.Q.setValueAtTime(q, t0);
+      flt.frequency.setValueAtTime(f0, t0);
+      flt.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t0 + dur);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(gain, t0 + Math.min(0.02, dur * 0.25));
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      src.connect(flt).connect(g).connect(c.destination);
+      src.start(t0); src.stop(t0 + dur + 0.02);
+    }
+
+    function playOsc({ start = 0, dur = 0.16, wave = 'sine', f0 = 180, f1 = 50, gain = 0.32 }) {
+      const c = getCtx(), t0 = c.currentTime + start;
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = wave;
+      o.frequency.setValueAtTime(f0, t0);
+      o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur);
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(gain, t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      o.connect(g).connect(c.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    }
+
+    const PRESETS = [
+      {
+        id: '1', name: '① 玄鐵破風重斬（MHW 巨劍經典）',
+        desc: '厚重低沉空氣撕裂聲 ＋ 沉實胸腔重擊悶響，最有大劍重量感',
+        swing: () => { playNoise({ dur: 0.26, f0: 260, f1: 720, q: 1.2, gain: 0.42 }); playNoise({ start: 0.05, dur: 0.20, f0: 900, f1: 220, q: 2.0, gain: 0.22 }); },
+        hit:   () => { playOsc({ dur: 0.18, wave: 'sine', f0: 145, f1: 38, gain: 0.55 }); playNoise({ dur: 0.14, type: 'lowpass', f0: 1200, f1: 180, q: 0.9, gain: 0.42 }); }
+      },
+      {
+        id: '2', name: '② 劍鋒撕肉斬殺（血肉切裂）',
+        desc: '高速銳利刀鋒切氣 ＋ 濕潤清脆撕裂噴濺聲，搭配濺血特效極爽',
+        swing: () => { playNoise({ dur: 0.16, type: 'highpass', f0: 1400, f1: 420, q: 1.4, gain: 0.30 }); playNoise({ dur: 0.18, f0: 750, f1: 1600, q: 2.4, gain: 0.26 }); },
+        hit:   () => { playOsc({ dur: 0.12, wave: 'triangle', f0: 210, f1: 45, gain: 0.42 }); playNoise({ dur: 0.16, f0: 2400, f1: 650, q: 1.3, gain: 0.46 }); playNoise({ start: 0.03, dur: 0.18, type: 'highpass', f0: 3200, f1: 1200, q: 1.0, gain: 0.22 }); }
+      },
+      {
+        id: '3', name: '③ 金鐵交鳴鏘然（武俠冷兵器）',
+        desc: '冷冽劍嘯風聲 ＋ 非和聲鋼刃清鳴餘韻，帶出武當玄鐵兵器感',
+        swing: () => { playNoise({ dur: 0.20, f0: 1100, f1: 420, q: 3.2, gain: 0.30 }); playOsc({ dur: 0.16, wave: 'sine', f0: 680, f1: 410, gain: 0.10 }); },
+        hit:   () => { playOsc({ dur: 0.22, wave: 'sine', f0: 1480, f1: 1120, gain: 0.20 }); playOsc({ dur: 0.28, wave: 'triangle', f0: 2210, f1: 1850, gain: 0.14 }); playOsc({ dur: 0.14, wave: 'sine', f0: 160, f1: 48, gain: 0.38 }); }
+      },
+      {
+        id: '4', name: '④ 太極內勁震波（武當氣勁）',
+        desc: '深沉呼嘯聚氣風壓 ＋ 掌心內勁轟鳴擴散，適合太極連段與鐵山靠',
+        swing: () => { playNoise({ dur: 0.24, type: 'lowpass', f0: 480, f1: 140, q: 2.2, gain: 0.38 }); playOsc({ dur: 0.22, wave: 'sine', f0: 110, f1: 58, gain: 0.24 }); },
+        hit:   () => { playOsc({ dur: 0.28, wave: 'sine', f0: 125, f1: 32, gain: 0.58 }); playOsc({ start: 0.02, dur: 0.24, wave: 'triangle', f0: 240, f1: 62, gain: 0.22 }); playNoise({ dur: 0.18, type: 'lowpass', f0: 620, f1: 120, q: 1.5, gain: 0.32 }); }
+      },
+      {
+        id: '5', name: '⑤ 雷霆重錘砸地（真蓄力爆擊）',
+        desc: '極重下墜風嘯 ＋ 雙層重低音炸裂衝擊，最適合真蓄力斬／旋風落地',
+        swing: () => { playNoise({ dur: 0.28, f0: 320, f1: 1100, q: 1.1, gain: 0.40 }); playOsc({ dur: 0.25, wave: 'sawtooth', f0: 95, f1: 42, gain: 0.14 }); },
+        hit:   () => { playOsc({ dur: 0.32, wave: 'sine', f0: 115, f1: 26, gain: 0.65 }); playNoise({ dur: 0.26, type: 'lowpass', f0: 1800, f1: 90, q: 0.8, gain: 0.55 }); playNoise({ start: 0.02, dur: 0.14, f0: 2800, f1: 800, q: 1.2, gain: 0.25 }); }
+      },
+      {
+        id: '6', name: '⑥ 疾風三連快切（輕揮連段不吵耳）',
+        desc: '乾淨俐落短促破風 ＋ 實心扎實短打音，連續狂按 A 鍵也不會膩耳',
+        swing: () => { playNoise({ dur: 0.11, f0: 900, f1: 1900, q: 1.8, gain: 0.26 }); },
+        hit:   () => { playOsc({ dur: 0.09, wave: 'sine', f0: 195, f1: 62, gain: 0.40 }); playNoise({ dur: 0.08, f0: 1600, f1: 480, q: 1.4, gain: 0.30 }); }
+      },
+      {
+        id: '7', name: '⑦ 龍鱗碎甲重擊（破防／暴擊）',
+        desc: '強勁揮壓 ＋ 硬殼脆裂＋重低音震擊，專治龍王與大招暴擊瞬間',
+        swing: () => { playNoise({ dur: 0.22, f0: 420, f1: 980, q: 1.5, gain: 0.36 }); },
+        hit:   () => { playOsc({ dur: 0.20, wave: 'sine', f0: 155, f1: 36, gain: 0.52 }); playNoise({ dur: 0.15, f0: 3400, f1: 950, q: 2.2, gain: 0.44 }); playOsc({ start: 0.01, dur: 0.14, wave: 'square', f0: 520, f1: 140, gain: 0.12 }); }
+      },
+      {
+        id: '8', name: '⑧ 水墨筆鋒劍嘯（飛劍／太極陣專用）',
+        desc: '空靈高速破空長嘯 ＋ 墨韻低鳴回盪，適合拋物飛劍與水墨太極陣',
+        swing: () => { playNoise({ dur: 0.26, f0: 650, f1: 2400, q: 4.5, gain: 0.28 }); playOsc({ dur: 0.26, wave: 'sine', f0: 420, f1: 880, gain: 0.12 }); },
+        hit:   () => { playOsc({ dur: 0.34, wave: 'sine', f0: 140, f1: 34, gain: 0.50 }); playOsc({ dur: 0.38, wave: 'sine', f0: 540, f1: 270, gain: 0.14 }); playNoise({ dur: 0.20, f0: 1400, f1: 320, q: 2.8, gain: 0.28 }); }
+      }
+    ];
+
+    const grid = document.getElementById('grid');
+    const selected = new Set();
+    function updateSummary() {
+      const el = document.getElementById('summary');
+      if (selected.size === 0) el.textContent = '已勾選偏好：尚未選擇（可複選多組分別對應輕揮／重斬／斬殺）';
+      else el.textContent = '已勾選偏好：' + Array.from(selected).sort().map(id => PRESETS.find(p => p.id === id).name).join(' ＋ ');
+    }
+
+    for (const p of PRESETS) {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <div class="card-top">
+          <div class="title">${p.name}</div>
+          <label class="pick"><input type="checkbox" data-id="${p.id}" /> 選用</label>
+        </div>
+        <div class="desc">${p.desc}</div>
+        <div class="btns">
+          <button class="main" data-act="combo">▶ 試聽（揮擊＋命中）</button>
+          <button data-act="swing">單聽揮風</button>
+          <button data-act="hit">單聽命中</button>
+        </div>
+      `;
+      card.querySelector('[data-act="combo"]').onclick = () => { p.swing(); setTimeout(p.hit, 130); };
+      card.querySelector('[data-act="swing"]').onclick = () => p.swing();
+      card.querySelector('[data-act="hit"]').onclick = () => p.hit();
+      card.querySelector('input').onchange = (e) => {
+        if (e.target.checked) selected.add(p.id); else selected.delete(p.id);
+        card.classList.toggle('checked', e.target.checked);
+        updateSummary();
+      };
+      grid.appendChild(card);
+    }
+  </script>
+</body>
+</html>
