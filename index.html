@@ -239,7 +239,7 @@
 
     const IN_KNIGHT_DEMO = location.pathname.includes('/knight3d_demo/');
     const ASSETS = {
-      nuonuo: IN_KNIGHT_DEMO ? './assets/models/face_lab/female_nuonuo_rigged.glb' : './models/female_nuonuo_rigged.glb',
+      nuonuo: IN_KNIGHT_DEMO ? './assets/models/face_lab/female_nuonuo_rigged.glb?v=mhw_clip1' : './models/female_nuonuo_rigged.glb?v=mhw_clip1',
       hair:   IN_KNIGHT_DEMO ? './assets/models/hair/hair_f01_nuonuo_fitted.glb' : './models/hair/hair_f01_nuonuo_fitted.glb',
       dragon: IN_KNIGHT_DEMO ? './assets/models/face_lab/q_gold_dragon_rigged.glb' : './models/q_gold_dragon_rigged.glb',
     };
@@ -498,17 +498,22 @@
     }
 
     // =========================================================================
-    // 4. Object-Pooled VFX (Ribbon Trail, Ground Cracks, Rock Shards, Sparks)
+    // 4. Object-Pooled VFX (Catmull-Rom Curved Ribbon Trail, Cracks, Shards, Sparks)
     // =========================================================================
-    const RIBBON_SEGMENTS = 28;
+    const TRAIL_RAW = 14;
+    const TRAIL_SUBDIV = 4;
+    const RIBBON_SEGMENTS = (TRAIL_RAW - 1) * TRAIL_SUBDIV + 1; // 53 smooth curved slices
     const ribbonPos = new Float32Array(RIBBON_SEGMENTS * 2 * 3);
     const ribbonCol = new Float32Array(RIBBON_SEGMENTS * 2 * 3);
     const ribbonIdx = [];
     for (let i = 0; i < RIBBON_SEGMENTS - 1; i++) {
       const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
       ribbonIdx.push(a, b, c, b, d, c);
-      const tFade = Math.pow(1.0 - i / (RIBBON_SEGMENTS - 1), 1.55);
-      const baseFade = tFade * 0.45;
+    }
+    for (let i = 0; i < RIBBON_SEGMENTS; i++) {
+      const tFade = Math.pow(1.0 - i / (RIBBON_SEGMENTS - 1), 1.45);
+      const baseFade = tFade * 0.42;
+      const a = i * 2, b = a + 1;
       ribbonCol[a * 3] = baseFade; ribbonCol[a * 3 + 1] = baseFade; ribbonCol[a * 3 + 2] = baseFade;
       ribbonCol[b * 3] = tFade; ribbonCol[b * 3 + 1] = tFade; ribbonCol[b * 3 + 2] = tFade;
     }
@@ -516,10 +521,20 @@
     ribbonGeo.setAttribute('position', new THREE.BufferAttribute(ribbonPos, 3));
     ribbonGeo.setAttribute('color', new THREE.BufferAttribute(ribbonCol, 3));
     ribbonGeo.setIndex(ribbonIdx);
-    const ribbonMat = new THREE.MeshBasicMaterial({ color: 0xfde047, vertexColors: true, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const ribbonMat = new THREE.MeshBasicMaterial({ color: 0xfde047, vertexColors: true, transparent: true, opacity: 0.94, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
     const ribbonMesh = new THREE.Mesh(ribbonGeo, ribbonMat);
     ribbonMesh.frustumCulled = false; ribbonMesh.visible = false; scene.add(ribbonMesh);
-    const ribbonHistory = Array.from({ length: RIBBON_SEGMENTS }, () => ({ base: new THREE.Vector3(), tip: new THREE.Vector3() }));
+    const ribbonHistory = Array.from({ length: TRAIL_RAW }, () => ({ base: new THREE.Vector3(), tip: new THREE.Vector3() }));
+    const _crBase = new THREE.Vector3(), _crTip = new THREE.Vector3();
+    function evalCatmullRom(p0, p1, p2, p3, t, out) {
+      const t2 = t * t, t3 = t2 * t;
+      out.set(
+        0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+        0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3),
+        0.5 * ((2 * p1.z) + (-p0.z + p2.z) * t + (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * t2 + (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * t3)
+      );
+      return out;
+    }
     let ribbonFadeT = 0;
 
     // 3D Glowing Sword Ghost Afterimage Pool (6 pooled blade meshes, zero GC!)
@@ -756,6 +771,12 @@
       group: new THREE.Group(),
       rollPivot: new THREE.Group(), // Centered at waist y=0.62 so somersault NEVER clips underground!
       meshRoot: null,
+      mixer: null,
+      clips: {},
+      activeAction: null,
+      activeClipName: '',
+      _lastClipState: '',
+      _lastStateT: 0,
       weaponMount: new THREE.Group(),
       bones: {},
       bindWorldQ: {},
@@ -970,6 +991,27 @@
       player.sword.group.scale.setScalar(1.06);
       player.weaponMount.add(player.sword.group);
       nRoot.add(player.weaponMount);
+
+      // Register Blender-baked MHW Great Sword AnimationClips if present
+      if (nGltf.animations && nGltf.animations.length > 0) {
+        player.mixer = new THREE.AnimationMixer(nRoot);
+        const LOOP_CLIPS = new Set(['GS_Idle', 'GS_Run', 'GS_Guard', 'GS_ChargeHold']);
+        for (const clip of nGltf.animations) {
+          const act = player.mixer.clipAction(clip);
+          if (LOOP_CLIPS.has(clip.name)) {
+            act.setLoop(THREE.LoopRepeat, Infinity);
+          } else {
+            act.setLoop(THREE.LoopOnce, 1);
+            act.clampWhenFinished = true;
+          }
+          player.clips[clip.name] = act;
+        }
+        if (player.clips.GS_Idle) {
+          player.clips.GS_Idle.play();
+          player.activeAction = player.clips.GS_Idle;
+          player.activeClipName = 'GS_Idle';
+        }
+      }
 
       // Optional hair attached to head bone (default ON for lively presentation!)
       const hRoot = hGltf.scene;
@@ -1267,12 +1309,137 @@
       }
     }
 
-    function applyNuonuo11BonePose(t) {
+    const STATE_TO_CLIP = {
+      idle: 'GS_Idle',
+      move: 'GS_Run',
+      evade: 'GS_Tackle',
+      roll: 'GS_Roll',
+      guard: 'GS_Guard',
+      parry: 'GS_Guard',
+      chargeHold: 'GS_ChargeHold',
+      light: 'GS_SideBlow',
+      comboA: 'GS_OverheadSlash',
+      comboB: 'GS_WideSlash',
+      comboC: 'GS_StrongCharged',
+      chargeLight: 'GS_StrongCharged',
+      counter: 'GS_RisingSlash',
+      chargeUlt: 'GS_TrueChargedSlash',
+      comboUlt: 'GS_TrueChargedSlash',
+    };
+
+    function playNuonuoClip(stateName, forceRestart = false) {
+      if (!player.mixer) return;
+      const clipName = STATE_TO_CLIP[stateName] || 'GS_Idle';
+      const next = player.clips[clipName];
+      if (!next) return;
+      if (clipName === 'GS_Run') {
+        next.timeScale = 0.72 + player.runBlend * 0.68;
+      } else if (clipName !== 'GS_Idle' && clipName !== 'GS_Guard' && clipName !== 'GS_ChargeHold' && player.stateDur > 0) {
+        next.timeScale = next.getClip().duration / Math.max(0.15, player.stateDur);
+      } else {
+        next.timeScale = 1.0;
+      }
+      if (!forceRestart && player.activeClipName === clipName) return;
+      const fadeSec = (stateName === 'idle' || stateName === 'move') ? 0.14 : 0.07;
+      const prev = player.activeAction;
+      next.enabled = true;
+      next.reset();
+      if (prev && prev !== next) {
+        next.crossFadeFrom(prev, fadeSec, false);
+      }
+      next.play();
+      player.activeAction = next;
+      player.activeClipName = clipName;
+    }
+
+    function applyNuonuo11BonePose(t, dt = 0.016) {
       const b = player.bones, bq = player.bindWorldQ, nRoot = player.meshRoot;
       if (!b.pelvis || !nRoot) return;
 
       const s = player.state;
       const p = player.stateDur > 0 ? Math.min(1, player.stateT / player.stateDur) : 0;
+
+      // Ribbon color per move
+      if (s === 'light') ribbonMat.color.setHex(0x7dd3fc);
+      else if (s === 'comboA' || s === 'chargeUlt' || s === 'comboUlt') ribbonMat.color.setHex(0xfde047);
+      else if (s === 'comboB') ribbonMat.color.setHex(0xfbbf24);
+      else if (s === 'comboC' || s === 'chargeLight') ribbonMat.color.setHex(s === 'chargeLight' ? 0xf87171 : 0xfb923c);
+      else if (s === 'counter') ribbonMat.color.setHex(0xfef08a);
+
+      // Hybrid Path A: Blender-Keyframed AnimationClip + WeaponSocket + 2-Bone Arm IK!
+      if (player.mixer && Object.keys(player.clips).length > 0) {
+        const restarted = (s !== player._lastClipState) || (player.stateT < player._lastStateT && s !== 'idle' && s !== 'move');
+        playNuonuoClip(s, restarted);
+        player._lastClipState = s;
+        player._lastStateT = player.stateT;
+        player.mixer.update(dt);
+
+        let liftY = 0, rollSpinX = 0;
+        if (s === 'roll') {
+          rollSpinX = p * Math.PI * 2;
+          liftY = Math.sin(p * Math.PI) * 0.28;
+        } else if (s === 'chargeUlt' || s === 'comboUlt') {
+          if (p >= 0.24 && p < 0.62) {
+            const u = (p - 0.24) / 0.38;
+            liftY = Math.sin(u * Math.PI * 0.85) * 1.25;
+          } else if (p >= 0.62) {
+            const sp = Math.min(1, (p - 0.62) / 0.18);
+            liftY = Math.max(0, 1.10 * (1 - sp * 1.35));
+          }
+        } else if (s === 'move') {
+          liftY = Math.abs(Math.sin(player.walkPhase)) * (0.03 + player.runBlend * 0.05);
+        }
+        player.rollPivot.position.y = 0.62 + liftY;
+        player.rollPivot.rotation.set(rollSpinX, 0, 0);
+
+        nRoot.updateMatrixWorld(true);
+        const wsBone = b.weaponSocket;
+        if (wsBone) {
+          const targetWPos = wsBone.getWorldPosition(new THREE.Vector3());
+          nRoot.worldToLocal(targetWPos);
+          const nRootInvQ = nRoot.getWorldQuaternion(new THREE.Quaternion()).invert();
+          const targetWQuat = nRootInvQ.multiply(wsBone.getWorldQuaternion(new THREE.Quaternion()));
+          const wAlpha = (s === 'idle' || s === 'move') ? 0.32 : 0.72;
+          player.wPosCurr.lerp(targetWPos, wAlpha);
+          player.wQuatCurr.slerp(targetWQuat, wAlpha);
+          player.weaponMount.position.copy(player.wPosCurr);
+          player.weaponMount.quaternion.copy(player.wQuatCurr);
+        }
+
+        if (player.hair) {
+          const targetHairY = -liftY * 0.08;
+          player.hairSpringVel += (targetHairY - player.hairSpringY) * 0.35;
+          player.hairSpringVel *= 0.72;
+          player.hairSpringY += player.hairSpringVel;
+          player.hair.position.y = -1.15 + Math.max(-0.04, Math.min(0.04, player.hairSpringY));
+        }
+
+        nRoot.updateMatrixWorld(true);
+        const qTorWorld = nRoot.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(b.torso.getWorldQuaternion(new THREE.Quaternion()));
+        const qTorCum = qTorWorld.clone().multiply(bq.torso.clone().invert());
+
+        const hiltTarget = player.sword.hiltAnchor.getWorldPosition(new THREE.Vector3());
+        nRoot.worldToLocal(hiltTarget);
+        const poleR = _poleR.clone().applyQuaternion(qTorCum);
+        solveTwoBoneArmIK('rightUpperArm', 'rightForearm', qTorWorld, hiltTarget, poleR, player.armLen.ru, player.armLen.rf, 0.76);
+
+        const twoHanded = !(s === 'idle' || s === 'move' || s === 'evade' || s === 'roll' || !player.onGround);
+        let leftTarget;
+        if (twoHanded) {
+          leftTarget = player.sword.offhandAnchor.getWorldPosition(new THREE.Vector3());
+          nRoot.worldToLocal(leftTarget);
+        } else {
+          const st = s === 'move' ? Math.sin(player.walkPhase) : 0;
+          leftTarget = new THREE.Vector3(0.34, 0.68 + st * 0.10, 0.12 - st * 0.24);
+        }
+        const poleL = _poleL.clone().applyQuaternion(qTorCum);
+        solveTwoBoneArmIK('leftUpperArm', 'leftForearm', qTorWorld, leftTarget, poleL, player.armLen.lu, player.armLen.lf, 0.76);
+
+        player.sword.bladeMat.emissive.setHex(
+          player.chargeTier === 3 ? 0xef4444 : (player.chargeTier === 2 ? 0xf59e0b : (player.chargeTier === 1 ? 0x38bdf8 : 0x000000))
+        );
+        return;
+      }
 
       // Spine & Legs character-space deltas (glTF: +X=left, +Y=up, +Z=front)
       // Legs: rx < 0 swings forward (+Z), rx > 0 bends knee backward (-Z)
@@ -1715,7 +1882,7 @@
       if (rPl > ARENA_PLAY_R) player.pos.multiplyScalar(ARENA_PLAY_R / rPl);
       player.group.position.copy(player.pos);
       player.group.rotation.y = player.yaw;
-      applyNuonuo11BonePose(t);
+      applyNuonuo11BonePose(t, dt);
 
       // Update Nuonuo Grounding Shadow (scales & fades with jump/somersault height!)
       const pHeight = player.pos.y + Math.max(0, player.rollPivot.position.y - 0.62);
@@ -1737,17 +1904,37 @@
         ribbonFadeT = 0.28;
         player.sword.bladeBase.getWorldPosition(tmpBase);
         player.sword.bladeTip.getWorldPosition(tmpTip);
-        for (let i = RIBBON_SEGMENTS - 1; i > 0; i--) {
+        for (let i = TRAIL_RAW - 1; i > 0; i--) {
           ribbonHistory[i].base.copy(ribbonHistory[i - 1].base); ribbonHistory[i].tip.copy(ribbonHistory[i - 1].tip);
         }
         ribbonHistory[0].base.copy(tmpBase); ribbonHistory[0].tip.copy(tmpTip);
-        for (let i = 0; i < RIBBON_SEGMENTS; i++) {
-          const idx = i * 6;
-          ribbonPos[idx] = ribbonHistory[i].base.x; ribbonPos[idx + 1] = ribbonHistory[i].base.y; ribbonPos[idx + 2] = ribbonHistory[i].base.z;
-          ribbonPos[idx + 3] = ribbonHistory[i].tip.x; ribbonPos[idx + 4] = ribbonHistory[i].tip.y; ribbonPos[idx + 5] = ribbonHistory[i].tip.z;
+
+        // Catmull-Rom spline subdivision across raw samples for razor-smooth curved slash arcs!
+        let segIdx = 0;
+        for (let i = 0; i < TRAIL_RAW - 1; i++) {
+          const i0 = Math.max(0, i - 1);
+          const i1 = i;
+          const i2 = i + 1;
+          const i3 = Math.min(TRAIL_RAW - 1, i + 2);
+          const subSteps = (i === TRAIL_RAW - 2) ? TRAIL_SUBDIV + 1 : TRAIL_SUBDIV;
+          for (let sub = 0; sub < subSteps; sub++) {
+            const u = sub / TRAIL_SUBDIV;
+            evalCatmullRom(ribbonHistory[i0].base, ribbonHistory[i1].base, ribbonHistory[i2].base, ribbonHistory[i3].base, u, _crBase);
+            evalCatmullRom(ribbonHistory[i0].tip, ribbonHistory[i1].tip, ribbonHistory[i2].tip, ribbonHistory[i3].tip, u, _crTip);
+            // Gentle taper toward trailing tail
+            const tailRatio = segIdx / (RIBBON_SEGMENTS - 1);
+            if (tailRatio > 0.55) {
+              const shrink = (tailRatio - 0.55) / 0.45 * 0.55;
+              _crBase.lerp(_crTip, shrink * 0.45);
+            }
+            const idx = segIdx * 6;
+            ribbonPos[idx] = _crBase.x; ribbonPos[idx + 1] = _crBase.y; ribbonPos[idx + 2] = _crBase.z;
+            ribbonPos[idx + 3] = _crTip.x; ribbonPos[idx + 4] = _crTip.y; ribbonPos[idx + 5] = _crTip.z;
+            segIdx++;
+          }
         }
         ribbonGeo.attributes.position.needsUpdate = true;
-        ribbonMat.opacity = 0.92;
+        ribbonMat.opacity = 0.94;
         ribbonMesh.visible = true;
 
         ghostStampCD -= rawDt;
@@ -1757,7 +1944,7 @@
         }
       } else if (ribbonFadeT > 0) {
         ribbonFadeT -= rawDt;
-        ribbonMat.opacity = Math.max(0, (ribbonFadeT / 0.28) * 0.92);
+        ribbonMat.opacity = Math.max(0, (ribbonFadeT / 0.28) * 0.94);
         ribbonMesh.visible = ribbonFadeT > 0;
       } else {
         ribbonMesh.visible = false;
