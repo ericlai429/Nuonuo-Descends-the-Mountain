@@ -536,87 +536,111 @@
     syncViewportLayout();
     const SFX = (() => {
       let ctx = null, noiseBuf = null, bgmEnabled = true, bgmTimer = null, bgmStep = 0;
-      const ZHEN_NOTES = [
-        146.83, 164.81, 185.00, 220.00, 246.94,
-        293.66, 329.63, 369.99, 440.00, 493.88,
-        587.33, 659.25, 739.99, 880.00
-      ];
-      const GUZHENG_SEQ = [
-        0, 3, 5, 7, 5, 3, 1, -1,  2, 5, 6, 8, 6, 5, 3, -1,
-        0, 3, 5, 8, 9, 8, 5, -1,  4, 6, 8, 9, 7, 5, 3, -1,
-        5, 8, 10, 11, 10, 8, 6, -1,  7, 9, 11, 12, 11, 9, 8, -1,
-        5, 8, 10, 12, 13, 12, 10, 8, 7, 8, 10, 9, 7, 6, 5, -1,
-        0, 5, 8, 10, 8, 5, 3, 5,  1, 6, 9, 11, 9, 6, 4, 6,
-        2, 7, 10, 12, 10, 7, 5, 7, 3, 8, 10, 13, 12, 10, 8, 5,
-        10, 8, 7, 5, 6, 5, 3, -1, 8, 6, 5, 3, 4, 3, 1, -1,
-        0, 3, 5, 8, 7, 5, 3, -1,  0, -1, 5, -1, 10, -1, -1, -1
-      ];
-      const XIAO_SEQ = [
-        5, -1, -1, -1, 8, -1, 7, -1,  6, -1, -1, -1, 5, -1, 3, -1,
-        5, -1, -1, -1, 9, -1, 8, -1,  7, -1, 6, -1, 5, -1, -1, -1,
-        10, -1, -1, -1, 11, -1, 10, -1, 8, -1, -1, -1, 9, -1, 7, -1,
-        10, -1, 12, -1, 13, -1, 12, -1, 10, -1, -1, -1, 8, -1, -1, -1,
-        10, -1, 8, -1, 10, -1, 12, -1, 11, -1, 9, -1, 11, -1, 13, -1,
-        12, -1, 10, -1, 9, -1, 8, -1, 10, -1, -1, -1, 8, -1, 5, -1,
-        8, -1, -1, -1, 7, -1, -1, -1, 5, -1, -1, -1, 3, -1, -1, -1,
-        5, -1, -1, -1, -1, -1, 3, -1, 5, -1, -1, -1, -1, -1, -1, -1
-      ];
-      const PIPA_STEPS = new Set([34, 38, 42, 46, 50, 54, 58, 66, 70, 74, 78, 82, 86, 90, 94]);
-      const CHIME_STEPS = new Set([24, 56, 96, 112, 124]);
-      function playGuzheng(freq, vol = 0.048) {
+      let bgmMaster = null, bgmDry = null, bgmWet = null, bgmPadOscs = [];
+      const BGM_SCALE = [196.00, 220.00, 246.94, 293.66, 329.63, 392.00, 440.00, 493.88, 587.33, 659.25, 783.99, 880.00];
+      const BGM_LEAD  = [5, 6, 7, -1, 8, 7, 6, 5, 4, 5, 6, -1, 5, -1, -1, -1, 7, 8, 9, -1, 10, 9, 8, 7, 6, 5, 4, 3, 5, -1, -1, -1];
+      const BGM_ARP   = [0, 2, 3, 5, 2, 3, 5, 3, 1, 3, 4, 6, 3, 4, 6, 4, 0, 2, 4, 5, 2, 4, 5, 4, 1, 2, 3, 5, 3, 2, 0, -1];
+      function initBgmBus() {
+        if (!ctx || bgmMaster) return;
+        bgmMaster = ctx.createGain();
+        bgmMaster.gain.value = 0.36;
+        const len = Math.floor(ctx.sampleRate * 2.4);
+        const imp = ctx.createBuffer(2, len, ctx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const d = imp.getChannelData(ch);
+          for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.8) * 0.35;
+        }
+        const rev = ctx.createConvolver();
+        rev.buffer = imp;
+        const wetGain = ctx.createGain(); wetGain.gain.value = 0.42;
+        bgmDry = ctx.createGain(); bgmDry.gain.value = 0.78;
+        bgmWet = rev;
+        bgmDry.connect(bgmMaster);
+        rev.connect(wetGain);
+        wetGain.connect(bgmMaster);
+        bgmMaster.connect(ctx.destination);
+      }
+      function routeBgm(node, wetAmt = 0.55) {
+        if (!bgmDry || !bgmWet) return;
+        node.connect(bgmDry);
+        const wg = ctx.createGain(); wg.gain.value = wetAmt;
+        node.connect(wg); wg.connect(bgmWet);
+      }
+      function playBgmPluck(freq, dur, vol, brightHz = 1850, bodyType = 'triangle') {
         if (!ctx || !bgmEnabled || document.hidden) return;
-        const t0 = ctx.currentTime;
+        const now = ctx.currentTime;
         const osc = ctx.createOscillator(), osc2 = ctx.createOscillator();
-        const flt = ctx.createBiquadFilter(), g = ctx.createGain();
-        osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, t0);
-        osc2.type = 'sine'; osc2.frequency.setValueAtTime(freq * 2, t0);
-        flt.type = 'lowpass'; flt.frequency.setValueAtTime(2400, t0); flt.frequency.exponentialRampToValueAtTime(420, t0 + 0.55);
-        g.gain.setValueAtTime(0.001, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.65);
-        osc.connect(flt); osc2.connect(flt); flt.connect(g).connect(ctx.destination);
-        osc.start(t0); osc2.start(t0); osc.stop(t0 + 0.68); osc2.stop(t0 + 0.68);
+        const lp = ctx.createBiquadFilter(), g = ctx.createGain(), g2 = ctx.createGain();
+        osc.type = bodyType; osc.frequency.setValueAtTime(freq, now);
+        osc2.type = 'sine'; osc2.frequency.setValueAtTime(freq * 2.0, now);
+        lp.type = 'lowpass'; lp.frequency.setValueAtTime(brightHz, now);
+        lp.frequency.exponentialRampToValueAtTime(Math.max(260, freq * 1.4), now + dur * 0.85);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(vol, now + 0.018);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        g2.gain.value = 0.22;
+        osc.connect(lp); osc2.connect(g2); g2.connect(lp); lp.connect(g);
+        routeBgm(g, 0.55);
+        osc.start(now); osc2.start(now); osc.stop(now + dur + 0.05); osc2.stop(now + dur + 0.05);
       }
-      function playPipa(freq) {
+      function playBgmBowl(freq, vol) {
         if (!ctx || !bgmEnabled || document.hidden) return;
-        const t0 = ctx.currentTime;
-        const osc = ctx.createOscillator(), flt = ctx.createBiquadFilter(), g = ctx.createGain();
-        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(freq * 2, t0);
-        flt.type = 'bandpass'; flt.Q.setValueAtTime(3.0, t0); flt.frequency.setValueAtTime(1800, t0);
-        g.gain.setValueAtTime(0.001, t0); g.gain.linearRampToValueAtTime(0.024, t0 + 0.005); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.16);
-        osc.connect(flt).connect(g).connect(ctx.destination);
-        osc.start(t0); osc.stop(t0 + 0.18);
+        const now = ctx.currentTime;
+        for (const mul of [1, 2.756]) {
+          const osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.type = 'sine'; osc.frequency.setValueAtTime(freq * mul, now);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(vol / mul, now + 0.05);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 3.2);
+          osc.connect(g); routeBgm(g, 0.85);
+          osc.start(now); osc.stop(now + 3.3);
+        }
       }
-      function playXiao(freq) {
-        if (!ctx || !bgmEnabled || document.hidden) return;
-        const t0 = ctx.currentTime;
-        const osc = ctx.createOscillator(), vib = ctx.createOscillator(), vg = ctx.createGain(), g = ctx.createGain();
-        osc.type = 'sine'; osc.frequency.setValueAtTime(freq, t0);
-        vib.type = 'sine'; vib.frequency.setValueAtTime(5.2, t0);
-        vg.gain.setValueAtTime(3.2, t0); vib.connect(vg).connect(osc.frequency);
-        g.gain.setValueAtTime(0.001, t0); g.gain.linearRampToValueAtTime(0.036, t0 + 0.14); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.92);
-        osc.connect(g).connect(ctx.destination);
-        osc.start(t0); vib.start(t0); osc.stop(t0 + 0.95); vib.stop(t0 + 0.95);
+      function startBgmPad() {
+        stopBgmPad();
+        if (!ctx || !bgmEnabled) return;
+        initBgmBus();
+        const now = ctx.currentTime;
+        for (const mul of [0.5, 1.0, 1.5]) {
+          const osc = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+          osc.type = 'sine'; osc.frequency.setValueAtTime(196.00 * mul, now);
+          lp.type = 'lowpass'; lp.frequency.setValueAtTime(620, now);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(mul === 0.5 ? 0.042 : 0.025, now + 1.2);
+          osc.connect(lp); lp.connect(g); routeBgm(g, 0.75);
+          osc.start(now);
+          bgmPadOscs.push({ osc, g });
+        }
+      }
+      function stopBgmPad() {
+        if (!ctx) { bgmPadOscs = []; return; }
+        const now = ctx.currentTime;
+        for (const p of bgmPadOscs) {
+          try {
+            p.g.gain.cancelScheduledValues(now);
+            p.g.gain.setValueAtTime(Math.max(0.0001, p.g.gain.value), now);
+            p.g.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+            p.osc.stop(now + 0.28);
+          } catch {}
+        }
+        bgmPadOscs = [];
       }
       function startBgmLoop() {
-        if (bgmTimer || !bgmEnabled) return;
+        if (!bgmEnabled || !ctx) return;
+        initBgmBus();
+        if (bgmPadOscs.length === 0) startBgmPad();
+        if (bgmTimer) return;
+        const stepMs = Math.round((60 / 78) * 500);
         bgmTimer = setInterval(() => {
           if (!ctx || ctx.state !== 'running' || !bgmEnabled || document.hidden) return;
-          const s = bgmStep % 128;
-          const cycle = Math.floor(bgmStep / 128);
+          const idx = bgmStep % BGM_LEAD.length;
           bgmStep++;
-          let gz = GUZHENG_SEQ[s];
-          if (gz >= 0) {
-            if (cycle % 2 === 1 && s % 8 === 4) gz = Math.min(13, gz + 1); // subtle octave/step ornament on alternate cycles
-            playGuzheng(ZHEN_NOTES[gz], s >= 64 && s < 96 ? 0.056 : 0.044);
-            if (PIPA_STEPS.has(s)) playPipa(ZHEN_NOTES[gz]);
-          }
-          const xo = XIAO_SEQ[s];
-          if (xo >= 0) playXiao(ZHEN_NOTES[xo]);
-          if (CHIME_STEPS.has(s)) tone(1174.66, 1170, 0.75, 'sine', 0.035);
-          const isDrum = s >= 64 && s < 96
-            ? (s % 4 === 0 || s % 8 === 6)
-            : (s < 32 || s >= 96 ? (s % 16 === 0 || s % 16 === 10) : (s % 8 === 0 || s % 16 === 14));
-          if (isDrum) tone(92, 38, 0.22, 'sine', s >= 64 && s < 96 ? 0.10 : 0.072);
-        }, 268);
+          const aNote = BGM_ARP[idx];
+          if (aNote >= 0) playBgmPluck(BGM_SCALE[aNote % BGM_SCALE.length], 1.35, 0.085, 1150, 'sine');
+          const lNote = BGM_LEAD[idx];
+          if (lNote >= 0) playBgmPluck(BGM_SCALE[lNote % BGM_SCALE.length], 1.15, 0.135, 1950, 'triangle');
+          if (idx === 0) playBgmBowl(392.00, 0.06);
+        }, stepMs);
       }
       function ensure() {
         if (!ctx) {
@@ -693,6 +717,7 @@
         toggleBgm: () => {
           bgmEnabled = !bgmEnabled;
           if (bgmEnabled) { ensure(); startBgmLoop(); }
+          else { stopBgmPad(); if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; } }
           return bgmEnabled;
         },
       };
