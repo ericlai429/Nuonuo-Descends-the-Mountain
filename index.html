@@ -183,7 +183,7 @@
     <div class="status-box">
       <div class="brand">武當太極陣・糯糯 360° 巨劍</div>
       <div class="bar-wrap">HP <div class="bar-bg"><div class="bar-hp" id="hpBar"></div></div></div>
-      <div class="bar-wrap">氣 <div class="bar-bg"><div class="bar-ult" id="ultBar"></div></div></div>
+      <div class="bar-wrap">氣 <div class="bar-bg"><div class="bar-ult" id="ultBar"></div></div><span id="qiText" style="font-size:11px;color:#fde047;margin-left:4px;">40/100</span></div>
       <span class="score-pill" id="scorePill">擊破: 0 ｜ 招架: 0</span>
     </div>
     <div class="group">
@@ -240,7 +240,7 @@
 
     const IN_KNIGHT_DEMO = location.pathname.includes('/knight3d_demo/');
     const ASSETS = {
-      nuonuo: IN_KNIGHT_DEMO ? './assets/models/face_lab/female_nuonuo_rigged.glb?v=mhw_master3' : './models/female_nuonuo_rigged.glb?v=mhw_master3',
+      nuonuo: IN_KNIGHT_DEMO ? './assets/models/face_lab/female_nuonuo_rigged.glb?v=mhw_master5' : './models/female_nuonuo_rigged.glb?v=mhw_master5',
       hair:   IN_KNIGHT_DEMO ? './assets/models/hair/hair_f01_nuonuo_fitted.glb' : './models/hair/hair_f01_nuonuo_fitted.glb',
       dragon: IN_KNIGHT_DEMO ? './assets/models/face_lab/q_gold_dragon_rigged.glb' : './models/q_gold_dragon_rigged.glb',
     };
@@ -488,38 +488,42 @@
     const cloudInner = new THREE.Group();
     const cloudMid = new THREE.Group();
     const cloudOuter = new THREE.Group();
-    const cloudInnerMat = new THREE.SpriteMaterial({ map: cloudTex, color: 0xffe8d6, transparent: true, opacity: 0.36, depthWrite: false, fog: true });
-    const cloudMidMat   = new THREE.SpriteMaterial({ map: cloudTex, color: 0xffeedd, transparent: true, opacity: 0.48, depthWrite: false, fog: true });
-    const cloudOuterMat = new THREE.SpriteMaterial({ map: cloudTex, color: 0xf7e6df, transparent: true, opacity: 0.34, depthWrite: false, fog: true });
+    const cloudInnerMat = new THREE.SpriteMaterial({ map: cloudTex, color: 0xffe8d6, transparent: true, opacity: 0.62, depthWrite: false, fog: true });
+    const cloudMidMat   = new THREE.SpriteMaterial({ map: cloudTex, color: 0xffeedd, transparent: true, opacity: 0.72, depthWrite: false, fog: true });
+    const cloudOuterMat = new THREE.SpriteMaterial({ map: cloudTex, color: 0xf7e6df, transparent: true, opacity: 0.56, depthWrite: false, fog: true });
 
-    // Layer 1: Rim-Hugging Cloud Wisps right around the circular Taiji platform
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2 + (i % 2) * 0.12;
-      const dist = 11.4 + (i % 3) * 1.35;
+    // Layer 1: Dense Rim-Hugging Cloud Sea strictly below y=0 combat floor (never obscures arena!)
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * Math.PI * 2 + (i % 2) * 0.10;
+      const dist = 12.8 + (i % 3) * 1.45;
       const sp = new THREE.Sprite(cloudInnerMat);
-      sp.position.set(Math.cos(a) * dist, -0.55 + ((i * 5) % 4) * 0.42, Math.sin(a) * dist);
-      sp.scale.set(6.5 + (i % 3) * 1.9, 3.2 + (i % 2) * 1.4, 1);
+      sp.position.set(Math.cos(a) * dist, -2.2 + ((i * 5) % 4) * 0.22, Math.sin(a) * dist);
+      sp.scale.set(9.5 + (i % 3) * 1.9, 2.6 + (i % 2) * 0.8, 1);
       cloudInner.add(sp);
     }
     // Layer 2: Mid Billowing Cloud Sea surrounding & beneath the arena
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2 + 0.08;
-      const dist = 15.0 + (i % 4) * 3.2;
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * Math.PI * 2 + 0.08;
+      const dist = 16.5 + (i % 4) * 3.6;
       const sp = new THREE.Sprite(cloudMidMat);
-      sp.position.set(Math.cos(a) * dist, -2.4 + ((i * 7) % 5) * 0.65, Math.sin(a) * dist);
-      sp.scale.set(12.0 + (i % 3) * 2.8, 5.5 + (i % 2) * 2.4, 1);
+      sp.position.set(Math.cos(a) * dist, -3.8 + ((i * 7) % 5) * 0.38, Math.sin(a) * dist);
+      sp.scale.set(15.0 + (i % 3) * 3.2, 4.2 + (i % 2) * 1.4, 1);
       cloudMid.add(sp);
     }
     // Layer 3: Distant Peak-Wrapping Mist Veil
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      const dist = 27.0 + (i % 3) * 7.5;
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2;
+      const dist = 29.0 + (i % 3) * 8.5;
       const sp = new THREE.Sprite(cloudOuterMat);
-      sp.position.set(Math.cos(a) * dist, -3.6 + ((i * 3) % 4) * 1.9, Math.sin(a) * dist);
-      sp.scale.set(20.0 + (i % 3) * 4.5, 9.0 + (i % 2) * 3.5, 1);
+      sp.position.set(Math.cos(a) * dist, -5.2 + ((i * 3) % 4) * 0.75, Math.sin(a) * dist);
+      sp.scale.set(26.0 + (i % 3) * 5.5, 6.5 + (i % 2) * 2.0, 1);
       cloudOuter.add(sp);
     }
-    cloudRing.add(cloudInner, cloudMid, cloudOuter);
+    const cloudBaseMat = new THREE.MeshBasicMaterial({ map: cloudTex, color: 0xffe8d6, transparent: true, opacity: 0.72, depthWrite: false, fog: true });
+    const cloudBasePlane = new THREE.Mesh(new THREE.CircleGeometry(95, 32), cloudBaseMat);
+    cloudBasePlane.rotation.x = -Math.PI / 2;
+    cloudBasePlane.position.y = -4.2;
+    cloudRing.add(cloudBasePlane, cloudInner, cloudMid, cloudOuter);
     scene.add(cloudRing);
 
     const qiPos = new Float32Array(90 * 3);
@@ -543,6 +547,7 @@
       cloudInnerMat.color.setHex(cTint);
       cloudMidMat.color.setHex(cTint);
       cloudOuterMat.color.setHex(cTint);
+      cloudBaseMat.color.setHex(cTint);
     }
 
     // =========================================================================
@@ -897,7 +902,7 @@
       bellPivot: new THREE.Group(),
       pos: new THREE.Vector3(0, 0, 0),
       velY: 0, onGround: true, yaw: 0,
-      hp: 100, maxHp: 100, ultGauge: 100,
+      hp: 100, maxHp: 100, ultGauge: 40,
       mass: 1.0, pushR: 0.45,
       state: 'idle', stateT: 0, stateDur: 0,
       walkPhase: 0, moveDur: 0, isSprinting: false, runBlend: 0, turnLean: 0,
@@ -1341,19 +1346,19 @@
     }
 
     const MOVE_META = {
-      evade:       { label: '① 鐵山靠・肩撞 (Tackle)', dur: 0.36, active: [0, 0], dmg: 0, kb: 0, lunge: 6.5 },
-      roll:        { label: '② 翻滾 (空中前滾翻)', dur: 0.48, active: [0, 0], dmg: 0, kb: 0, lunge: 0 },
-      guard:       { label: '④ 巨劍格擋 (Guard)', dur: 0.44, active: [0, 0], dmg: 0, kb: 0, lunge: 0 },
-      parry:       { label: '③ 精準招架！', dur: 0.36, active: [0, 0], dmg: 0, kb: 0, lunge: 0 },
-      counter:     { label: '⑤ 上撈斬・反擊 (Rising Slash)', dur: 0.65, active: [0.16, 0.38], dmg: 48, kb: 9.5, hitstop: 0.09, lunge: 4.2 },
-      light:       { label: '⑥ 橫拍・斜切 (Side Blow)', dur: 0.46, active: [0.12, 0.28], dmg: 22, kb: 4.5, hitstop: 0.055, lunge: 2.2 },
-      comboA:      { label: '⑧A 縱斬 (Overhead Slash)', dur: 0.72, active: [0.24, 0.44], dmg: 32, kb: 5.5, hitstop: 0.07, lunge: 2.8 },
-      comboB:      { label: '⑧B 橫掃斬 (Wide Slash)', dur: 0.68, active: [0.20, 0.42], dmg: 36, kb: 6.5, hitstop: 0.08, lunge: 3.4 },
-      comboC:      { label: '⑧C 強蓄力斬 (Strong Charged)', dur: 0.84, active: [0.26, 0.52], dmg: 58, kb: 10.0, hitstop: 0.10, lunge: 4.8 },
-      chargeLight: { label: '⑦ 聚氣強蓄力斬 (Strong Charged)', dur: 0.84, active: [0.26, 0.52], dmg: 65, kb: 11.0, hitstop: 0.105, lunge: 5.4 },
-      chargeUlt:   { label: '⑨ 真蓄力斬 (前空翻離心重劈)', dur: 1.80, active: [1.05, 1.38], dmg: 112, kb: 15.0, hitstop: 0.13, lunge: 4.8 },
-      comboUlt:    { label: '⑩ 連段・真蓄力斬 (TCS Finisher)', dur: 1.75, active: [1.00, 1.34], dmg: 128, kb: 16.0, hitstop: 0.14, lunge: 5.2 },
-      spinDrag:    { label: '⑪ 旋風拖劍斬 (2圈甩飛・4倍劍長水平浮空下落斬)', dur: 2.00, active: [0.22, 1.48], dmg: 92, kb: 12.5, hitstop: 0.11, lunge: 0 },
+      evade:       { label: '① 鐵山靠・肩撞 (Tackle)', dur: 0.36, active: [0, 0], dmg: 0, kb: 0, lunge: 6.5, cost: 12 },
+      roll:        { label: '② 翻滾 (空中前滾翻)', dur: 0.48, active: [0, 0], dmg: 0, kb: 0, lunge: 0, cost: 12 },
+      guard:       { label: '④ 巨劍格擋 (Guard)', dur: 0.44, active: [0, 0], dmg: 0, kb: 0, lunge: 0, cost: 0 },
+      parry:       { label: '③ 精準招架！', dur: 0.36, active: [0, 0], dmg: 0, kb: 0, lunge: 0, cost: 0 },
+      counter:     { label: '⑤ 上撈斬・反擊 (Rising Slash)', dur: 0.65, active: [0.16, 0.38], dmg: 48, kb: 9.5, hitstop: 0.09, lunge: 4.2, cost: 0 },
+      light:       { label: '⑥ 橫拍・斜切 (Side Blow)', dur: 0.46, active: [0.12, 0.28], dmg: 22, kb: 4.5, hitstop: 0.055, lunge: 2.2, cost: 0 },
+      comboA:      { label: '⑧A 縱斬 (Overhead Slash)', dur: 0.72, active: [0.24, 0.44], dmg: 32, kb: 5.5, hitstop: 0.07, lunge: 2.8, cost: 0 },
+      comboB:      { label: '⑧B 橫掃斬 (Wide Slash)', dur: 0.68, active: [0.20, 0.42], dmg: 36, kb: 6.5, hitstop: 0.08, lunge: 3.4, cost: 0 },
+      comboC:      { label: '⑧C 強蓄力斬 (Strong Charged)', dur: 0.84, active: [0.26, 0.52], dmg: 58, kb: 10.0, hitstop: 0.10, lunge: 4.8, cost: 0 },
+      chargeLight: { label: '⑦ 聚氣強蓄力斬 (Strong Charged)', dur: 0.84, active: [0.26, 0.52], dmg: 65, kb: 11.0, hitstop: 0.105, lunge: 5.4, cost: 20 },
+      chargeUlt:   { label: '⑨ 真蓄力斬 (前空翻離心重劈)', dur: 0.96, active: [0.58, 0.78], dmg: 112, kb: 15.0, hitstop: 0.12, lunge: 4.8, cost: 65 },
+      comboUlt:    { label: '⑩ 連段・真蓄力斬 (TCS Finisher)', dur: 0.92, active: [0.55, 0.75], dmg: 128, kb: 16.0, hitstop: 0.13, lunge: 5.2, cost: 60 },
+      spinDrag:    { label: '⑪ 旋風拖劍斬 (2圈甩飛・4倍劍長水平浮空下落斬)', dur: 2.00, active: [0.22, 1.48], dmg: 92, kb: 12.5, hitstop: 0.11, lunge: 0, cost: 45 },
     };
 
     function faceNearestDragon() {
@@ -1369,9 +1374,34 @@
       }
     }
 
+    function turnTowardNearestDragon(rate, dt) {
+      if (!player.softLock || dragons.length === 0) return;
+      let best = null, bestD = 999;
+      for (const d of dragons) {
+        if (d.aiState === 'dead') continue;
+        const dist = d.pos.distanceTo(player.pos);
+        if (dist < bestD) { bestD = dist; best = d; }
+      }
+      if (best && bestD < 12.0) {
+        const targetYaw = Math.atan2(best.pos.x - player.pos.x, best.pos.z - player.pos.z);
+        let dYaw = targetYaw - player.yaw;
+        while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+        while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+        player.yaw += dYaw * Math.min(1, dt * rate);
+      }
+    }
+
     function startMove(name) {
       const m = MOVE_META[name]; if (!m) return;
       SFX.unlock();
+      const cost = m.cost || 0;
+      if (cost > 0 && player.ultGauge < cost) {
+        showCallout(`氣力不足（需 ${cost}／目前 ${Math.floor(player.ultGauge)}），請以平砍或招架蓄氣`);
+        const ub = document.getElementById('ultBar');
+        if (ub) { ub.style.background = '#ef4444'; setTimeout(() => { ub.style.background = ''; }, 240); }
+        return;
+      }
+      if (cost > 0) player.ultGauge = Math.max(0, player.ultGauge - cost);
       if (name !== 'evade' && name !== 'roll') faceNearestDragon();
       player.state = name; player.stateT = 0; player.stateDur = m.dur; player.hitSet.clear();
       showCallout(m.label);
@@ -1382,7 +1412,6 @@
         player._spinDragLaunched = false; player._spinDragSlammed = false; player._spinDragTipGrounded = false;
         SFX.slash(true);
       } else if (name === 'chargeUlt' || name === 'comboUlt') {
-        player.ultGauge = Math.max(0, player.ultGauge - 50);
         bulletTimeStage = 1; timeScale = 0.16;
         document.body.classList.add('bullet-time'); SFX.bullet();
       } else if (['light', 'comboA', 'comboB', 'comboC', 'chargeLight', 'counter'].includes(name)) {
@@ -1447,7 +1476,7 @@
         parriedDragon.dizzyT = 0.85;
         parriedDragon.didHitThisStrike = true;
         SFX.parry(); player.parries++; player.counterWindow = 0.85;
-        player.ultGauge = Math.min(100, player.ultGauge + 25);
+        player.ultGauge = Math.min(100, player.ultGauge + 28);
         timeScale = 0.28; setTimeout(() => { if (bulletTimeStage === 0) timeScale = 1.0; }, 160);
         spawnSparks(player.pos.x, 0.9, player.pos.z, 0xfef08a, 14);
         spawnShockwaveRing(player.pos.x, player.pos.z, 0x60a5fa, 3.2);
@@ -1669,9 +1698,9 @@
           rollSpinX = p * Math.PI * 2;
           liftY = Math.sin(p * Math.PI) * 0.28;
         } else if (s === 'chargeUlt' || s === 'comboUlt') {
-          if (p >= 0.22 && p < 0.62) {
-            const u = (p - 0.22) / 0.40;
-            liftY = 4 * u * (1 - u) * 1.38;
+          if (p >= 0.24 && p < 0.65) {
+            const u = (p - 0.24) / 0.41;
+            liftY = Math.sin(u * Math.PI) * 1.32;
           }
         } else if (s === 'spinDrag') {
           if (p >= 0.40 && p < 0.72) {
@@ -2068,10 +2097,11 @@
           spawnSparks(tmpTip.x, 0.08, tmpTip.z, 0xfde047, 2);
         }
           } else {
-            const seq = ['comboA', 'comboB', 'comboC', 'chargeUlt', 'roll', 'chargeLight', 'evade', 'comboUlt', 'spinDrag'];
-            const pick = seq[Math.floor(Math.random() * seq.length)];
+            const rawSeq = ['comboA', 'comboB', 'comboC', 'chargeUlt', 'roll', 'chargeLight', 'evade', 'comboUlt', 'spinDrag'];
+            const seq = rawSeq.filter(mv => player.ultGauge >= (MOVE_META[mv]?.cost || 0));
+            const pick = seq[Math.floor(Math.random() * seq.length)] || 'comboA';
             startMove(pick);
-            player.demoCooldown = (pick.includes('Ult') || pick === 'spinDrag') ? 2.05 : 0.75;
+            player.demoCooldown = pick.includes('Ult') ? 1.15 : (pick === 'spinDrag' ? 2.05 : 0.72);
           }
         }
       }
@@ -2129,7 +2159,13 @@
       if (player.comboWindow > 0) { player.comboWindow -= rawDt; if (player.comboWindow <= 0) player.comboStep = 0; }
       if (player.counterWindow > 0) player.counterWindow -= rawDt;
 
-      const playerDt = (bulletTimeStage === 1) ? rawDt * 0.55 : rawDt;
+      const playerDt = (bulletTimeStage === 1) ? rawDt * 0.85 : rawDt;
+      if (player.state === 'idle') {
+        player.ultGauge = Math.min(100, player.ultGauge + 6.5 * rawDt);
+        turnTowardNearestDragon(14.0, rawDt);
+      } else if (player.state === 'move' && !player.isSprinting) {
+        player.ultGauge = Math.min(100, player.ultGauge + 3.0 * rawDt);
+      }
       if (player.state === 'chargeHold') {
         player.chargeTime += rawDt;
         const tier = player.chargeTime > 1.0 ? 3 : (player.chargeTime > 0.65 ? 2 : (player.chargeTime > 0.32 ? 1 : 0));
@@ -2142,6 +2178,7 @@
           const spd = player.state === 'roll' ? 8.6 : 9.4;
           player.pos.x += Math.sin(player.yaw) * spd * playerDt;
           player.pos.z += Math.cos(player.yaw) * spd * playerDt;
+          if (p >= 0.62) turnTowardNearestDragon(16.0, rawDt);
         }
         const mvMeta = MOVE_META[player.state];
         if (mvMeta && mvMeta.lunge > 0 && p >= 0.22 && p <= 0.56) {
@@ -2175,6 +2212,7 @@
             spawnSparks(gx, 0.25, gz, 0xfde047, 16);
             triggerImpactFlash();
           }
+          if (p >= 0.76) turnTowardNearestDragon(16.0, rawDt);
           if (p >= 0.88 && !player._spinDragTipGrounded) {
             player._spinDragTipGrounded = true;
             player.sword.bladeTip.getWorldPosition(tmpTip);
@@ -2182,14 +2220,18 @@
             spawnSparks(tmpTip.x, 0.08, tmpTip.z, 0xfde047, 5);
           }
         }
-        if ((player.state === 'chargeUlt' || player.state === 'comboUlt') && bulletTimeStage === 1) {
-          camState.bulletOrbit += rawDt * 2.1;
-          if (p >= 0.64) {
-            bulletTimeStage = 2; timeScale = 1.0; SFX.crack(); camShake = 0.28;
-            const gx = player.pos.x + Math.sin(player.yaw) * 1.4, gz = player.pos.z + Math.cos(player.yaw) * 1.4;
-            spawnGroundCrack(gx, gz, 1.35);
-            spawnShockwaveRing(gx, gz, 0xfde047, 5.5);
-            triggerImpactFlash();
+        if ((player.state === 'chargeUlt' || player.state === 'comboUlt')) {
+          if (p >= 0.24 && p < 0.64) turnTowardNearestDragon(5.5, rawDt);
+          else if (p >= 0.76) turnTowardNearestDragon(16.0, rawDt);
+          if (bulletTimeStage === 1) {
+            camState.bulletOrbit += rawDt * 2.1;
+            if (p >= 0.65) {
+              bulletTimeStage = 2; timeScale = 1.0; SFX.crack(); camShake = 0.28;
+              const gx = player.pos.x + Math.sin(player.yaw) * 1.4, gz = player.pos.z + Math.cos(player.yaw) * 1.4;
+              spawnGroundCrack(gx, gz, 1.35);
+              spawnShockwaveRing(gx, gz, 0xfde047, 5.5);
+              triggerImpactFlash();
+            }
           }
         }
         if (player.stateT >= player.stateDur) {
@@ -2305,7 +2347,8 @@
             const kDir = new THREE.Vector3().subVectors(d.pos, player.pos).setY(0).normalize();
             d.knockVel.copy(kDir).multiplyScalar(meta.kb);
             hitstopT = meta.hitstop || 0.06; camShake = Math.max(camShake, finalDmg >= 45 ? 0.16 : 0.07);
-            player.ultGauge = Math.min(100, player.ultGauge + 12);
+            const qiGain = (meta.cost > 0) ? 0 : ((player.state === 'comboC' || player.state === 'counter') ? 20 : 14);
+            if (qiGain > 0) player.ultGauge = Math.min(100, player.ultGauge + qiGain);
             SFX.hit(finalDmg >= 45);
             spawnSparks(d.pos.x, 0.95, d.pos.z, isCrit ? 0xef4444 : 0xfef08a, 10);
             spawnFloatingText(d.pos.x, 1.85, d.pos.z, isCrit ? `CRIT! -${finalDmg}` : `-${finalDmg}`, isCrit ? '#fb923c' : '#fef08a', isCrit ? 1.25 : 1.0);
@@ -2618,7 +2661,13 @@
 
       document.getElementById('hpBar').style.width = `${(player.hp / player.maxHp) * 100}%`;
       document.getElementById('ultBar').style.width = `${player.ultGauge}%`;
+      document.getElementById('qiText').textContent = `${Math.floor(player.ultGauge)}/100`;
       document.getElementById('scorePill').textContent = `擊破: ${player.kills} ｜ 招架: ${player.parries}`;
+      for (const btn of document.querySelectorAll('#quickMoves button[data-mv]')) {
+        const mv = btn.dataset.mv;
+        const cost = MOVE_META[mv]?.cost || 0;
+        btn.style.opacity = (cost > 0 && player.ultGauge < cost) ? '0.42' : '1.0';
+      }
 
       renderer.render(scene, camera);
     }
