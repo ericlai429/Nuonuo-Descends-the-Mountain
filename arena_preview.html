@@ -1,0 +1,653 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>T_mud 武當山・太極陣 360° 實戰場地預覽</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0d1522;
+      color: #e6ecf8;
+      font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+    }
+    canvas#gl {
+      position: fixed; inset: 0;
+      width: 100%; height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas#gl:active { cursor: grabbing; }
+
+    .topbar {
+      position: fixed; top: 10px; left: 10px; right: 10px;
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+      padding: 8px 14px;
+      background: rgba(11, 16, 28, 0.86);
+      border: 1px solid rgba(246, 213, 122, 0.32);
+      border-radius: 10px;
+      backdrop-filter: blur(8px);
+      z-index: 20;
+    }
+    .brand { font-size: 13.5px; font-weight: 700; color: #f6d57a; letter-spacing: 0.4px; }
+    .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    button {
+      background: rgba(28, 39, 62, 0.92);
+      color: #dce4f4;
+      border: 1px solid rgba(148, 163, 184, 0.34);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    button:hover { border-color: #fde68a; color: #fff; }
+    button.active { background: #c88f28; border-color: #fde68a; color: #111522; font-weight: 700; }
+    button.toggle-on { background: #1e4b3a; border-color: #6ee7b7; color: #d1fae5; font-weight: 700; }
+
+    .hud-bottom {
+      position: fixed; bottom: 12px; left: 12px; right: 12px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 8px;
+      pointer-events: none;
+      z-index: 15;
+    }
+    .info-card {
+      background: rgba(10, 14, 24, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: #cbd5e1;
+      backdrop-filter: blur(6px);
+    }
+    .info-card b { color: #fde68a; }
+  </style>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+
+  <div class="topbar">
+    <div class="brand">武當山・太極陣 360° 對戰場地預覽（無遮擋懸崖圓陣）</div>
+    <div class="group" id="themeBtns">
+      <button data-theme="dawn" class="active">武當晨曦</button>
+      <button data-theme="noon">雲海正午</button>
+      <button data-theme="night">月夜太極</button>
+    </div>
+    <div class="group" id="camBtns">
+      <button data-cam="orbit" class="active">360° 自動環繞</button>
+      <button data-cam="combat">實戰跟拍視角</button>
+      <button data-cam="top">高空俯視太極陣</button>
+      <button data-cam="gate">牌坊特寫</button>
+      <button id="btnCast" class="toggle-on">角色比例尺: 開</button>
+    </div>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="info-card">
+      <b>場地規格：</b>半徑 <b>11.5m</b> 青石懸崖圓陣｜<b>內圈 3.5m</b>（近身格鬥）／<b>中圈 6.8m</b>（巨劍蓄力）／<b>外圈 10.5m</b>（360° 刷怪圍欄）<br>
+      <b>操作預覽：</b>滑鼠左鍵拖曳 360° 旋轉｜滾輪縮放｜預設保留 8 座低矮香爐柱＋北側武當仙門牌坊（不遮擋低角度運鏡）
+    </div>
+    <div class="info-card" id="perfHud">載入角色比例尺中...</div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from './vendor/GLTFLoader.js';
+
+    const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.innerWidth < 768;
+    const TARGET_FRAME_MS = 1000 / (IS_MOBILE ? 35 : 45);
+    const MAX_DPR = Math.min(window.devicePixelRatio || 1, 1.35);
+
+    const canvasEl = document.getElementById('gl');
+    const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, powerPreference: 'low-power' });
+    renderer.setPixelRatio(MAX_DPR);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
+    renderer.shadowMap.enabled = false;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 160);
+
+    // 1. Lighting & Sky Themes
+    const THEMES = {
+      dawn: {
+        skyTop: 0x3b4d7a,
+        skyMid: 0xb97a7e,
+        skyBot: 0xf6c28b,
+        fog: 0x9e8ca0,
+        fogDensity: 0.011,
+        hemiSky: 0xffe6cc,
+        hemiGround: 0x4b5870,
+        hemiInt: 1.15,
+        sunColor: 0xffd2a1,
+        sunInt: 1.85,
+        sunPos: [18, 14, -22],
+        rimColor: 0x93c5fd,
+        rimInt: 0.85,
+        taijiEmissive: 0x3b2c12,
+        brazierGlow: 0xff9d47,
+        peakColor: 0x3a4760,
+        cloudOpacity: 0.42,
+      },
+      noon: {
+        skyTop: 0x2b6cb0,
+        skyMid: 0x7ec4cf,
+        skyBot: 0xd9f2ef,
+        fog: 0xb9dce6,
+        fogDensity: 0.009,
+        hemiSky: 0xf0f9ff,
+        hemiGround: 0x5c7080,
+        hemiInt: 1.35,
+        sunColor: 0xfff8e7,
+        sunInt: 1.95,
+        sunPos: [12, 26, 14],
+        rimColor: 0xbfe3ff,
+        rimInt: 0.70,
+        taijiEmissive: 0x1e293b,
+        brazierGlow: 0xfbbf24,
+        peakColor: 0x4a6b7c,
+        cloudOpacity: 0.50,
+      },
+      night: {
+        skyTop: 0x070b18,
+        skyMid: 0x14203b,
+        skyBot: 0x253559,
+        fog: 0x131d35,
+        fogDensity: 0.013,
+        hemiSky: 0x8fb4ff,
+        hemiGround: 0x1d273f,
+        hemiInt: 0.85,
+        sunColor: 0xc2dbff,
+        sunInt: 1.35,
+        sunPos: [-16, 22, -18],
+        rimColor: 0x60a5fa,
+        rimInt: 1.15,
+        taijiEmissive: 0x9a6d1f,
+        brazierGlow: 0xff6b2b,
+        peakColor: 0x162038,
+        cloudOpacity: 0.28,
+      },
+    };
+
+    const hemiLight = new THREE.HemisphereLight(0xffe6cc, 0x4b5870, 1.15);
+    const sunLight = new THREE.DirectionalLight(0xffd2a1, 1.85);
+    const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.85);
+    rimLight.position.set(-14, 10, 16);
+    scene.add(hemiLight, sunLight, rimLight);
+
+    // Sky dome gradient shader
+    const skyUniforms = {
+      uTop: { value: new THREE.Color(THEMES.dawn.skyTop) },
+      uMid: { value: new THREE.Color(THEMES.dawn.skyMid) },
+      uBot: { value: new THREE.Color(THEMES.dawn.skyBot) },
+    };
+    const skyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(95, 24, 16),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: skyUniforms,
+        vertexShader: `varying vec3 vWPos; void main(){ vWPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+        fragmentShader: `
+          uniform vec3 uTop; uniform vec3 uMid; uniform vec3 uBot; varying vec3 vWPos;
+          void main(){
+            float h = normalize(vWPos).y;
+            vec3 c = h > 0.0 ? mix(uMid, uTop, pow(clamp(h,0.0,1.0), 0.7)) : mix(uMid, uBot, clamp(-h * 2.2, 0.0, 1.0));
+            gl_FragColor = vec4(c, 1.0);
+          }
+        `,
+      })
+    );
+    scene.add(skyDome);
+    scene.fog = new THREE.FogExp2(THEMES.dawn.fog, THEMES.dawn.fogDensity);
+
+    // 2. Procedural 1024x1024 Wudang Taiji + Bagua Stone Texture
+    function createTaijiArenaTexture() {
+      const c = document.createElement('canvas');
+      c.width = 1024;
+      c.height = 1024;
+      const g = c.getContext('2d');
+      const cx = 512, cy = 512;
+
+      // Base celadon-slate stone gradient
+      const bg = g.createRadialGradient(cx, cy, 40, cx, cy, 512);
+      bg.addColorStop(0, '#4f6272');
+      bg.addColorStop(0.55, '#3b4c5b');
+      bg.addColorStop(1, '#273542');
+      g.fillStyle = bg;
+      g.fillRect(0, 0, 1024, 1024);
+
+      // Concentric & radial stone slab joints
+      g.strokeStyle = 'rgba(18, 26, 36, 0.45)';
+      g.lineWidth = 2.5;
+      for (const r of [156, 230, 304, 380, 456, 495]) {
+        g.beginPath();
+        g.arc(cx, cy, r, 0, Math.PI * 2);
+        g.stroke();
+      }
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        g.beginPath();
+        g.moveTo(cx + Math.cos(a) * 156, cy + Math.sin(a) * 156);
+        g.lineTo(cx + Math.cos(a) * 505, cy + Math.sin(a) * 505);
+        g.stroke();
+      }
+
+      // Subtle stone grain speckles
+      for (let i = 0; i < 1800; i++) {
+        const rx = (Math.sin(i * 12.9898) * 43758.5453) % 1;
+        const ry = (Math.sin(i * 78.233) * 43758.5453) % 1;
+        const px = Math.abs(rx) * 1024;
+        const py = Math.abs(ry) * 1024;
+        g.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.05)';
+        g.fillRect(px, py, 3, 3);
+      }
+
+      // Combat range golden rings (3.5m -> r=156, 6.8m -> r=304, 10.5m -> r=468)
+      const drawGoldRing = (r, width, alpha) => {
+        g.strokeStyle = `rgba(232, 194, 102, ${alpha})`;
+        g.lineWidth = width;
+        g.beginPath();
+        g.arc(cx, cy, r, 0, Math.PI * 2);
+        g.stroke();
+      };
+      drawGoldRing(156, 5, 0.85);
+      drawGoldRing(226, 3, 0.55);
+      drawGoldRing(304, 5, 0.75);
+      drawGoldRing(468, 7, 0.90);
+
+      // Bagua Trigrams between r=168 and r=216
+      const trigrams = [
+        [1, 1, 1], [0, 1, 1], [1, 0, 1], [0, 0, 1],
+        [1, 1, 0], [0, 1, 0], [1, 0, 0], [0, 0, 0],
+      ];
+      for (let i = 0; i < 8; i++) {
+        g.save();
+        g.translate(cx, cy);
+        g.rotate((i * Math.PI) / 4);
+        for (let line = 0; line < 3; line++) {
+          const y = -176 - line * 13;
+          g.fillStyle = 'rgba(236, 200, 114, 0.85)';
+          if (trigrams[i][line] === 1) {
+            g.fillRect(-24, y, 48, 6);
+          } else {
+            g.fillRect(-24, y, 19, 6);
+            g.fillRect(5, y, 19, 6);
+          }
+        }
+        g.restore();
+      }
+
+      // Central Yin-Yang Taiji (radius = 152, ~3.4m)
+      const R = 152;
+      g.save();
+      g.beginPath();
+      g.arc(cx, cy, R, 0, Math.PI * 2);
+      g.clip();
+
+      // Yang (Warm Ivory Jade)
+      g.fillStyle = '#dde5e8';
+      g.fillRect(cx - R, cy - R, R * 2, R * 2);
+
+      // Yin (Deep Ink Slate)
+      g.fillStyle = '#1b2432';
+      g.beginPath();
+      g.arc(cx, cy, R, -Math.PI / 2, Math.PI / 2);
+      g.arc(cx, cy + R / 2, R / 2, Math.PI / 2, -Math.PI / 2, true);
+      g.arc(cx, cy - R / 2, R / 2, Math.PI / 2, -Math.PI / 2, false);
+      g.closePath();
+      g.fill();
+
+      // Eyes
+      g.fillStyle = '#dde5e8';
+      g.beginPath();
+      g.arc(cx, cy + R / 2, R * 0.14, 0, Math.PI * 2);
+      g.fill();
+
+      g.fillStyle = '#1b2432';
+      g.beginPath();
+      g.arc(cx, cy - R / 2, R * 0.14, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    const arenaGroup = new THREE.Group();
+    scene.add(arenaGroup);
+
+    const floorTex = createTaijiArenaTexture();
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: floorTex,
+      roughness: 0.78,
+      metalness: 0.08,
+      emissive: new THREE.Color(THEMES.dawn.taijiEmissive),
+      emissiveMap: floorTex,
+      emissiveIntensity: 0.28,
+    });
+    const floorMesh = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 11.8, 0.9, 64), floorMat);
+    floorMesh.position.y = -0.45;
+    arenaGroup.add(floorMesh);
+
+    // Carved cliff pedestal beneath the arena
+    const cliffMat = new THREE.MeshStandardMaterial({ color: 0x263140, roughness: 0.92, metalness: 0.05 });
+    const cliffBase = new THREE.Mesh(new THREE.CylinderGeometry(11.4, 8.2, 6.5, 16), cliffMat);
+    cliffBase.position.y = -4.1;
+    arenaGroup.add(cliffBase);
+
+    // 8 Low Rim Stone Pillars + Glowing Incense Braziers (Height 0.95m - zero camera block)
+    const brazierMats = [];
+    const stoneRimMat = new THREE.MeshStandardMaterial({ color: 0x526273, roughness: 0.85 });
+    const bronzeMat = new THREE.MeshStandardMaterial({ color: 0x8f6b32, roughness: 0.45, metalness: 0.55 });
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      const px = Math.cos(ang) * 11.05;
+      const pz = Math.sin(ang) * 11.05;
+      const pillar = new THREE.Group();
+      pillar.position.set(px, 0, pz);
+      pillar.rotation.y = -ang;
+
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.78, 0.62), stoneRimMat);
+      plinth.position.y = 0.39;
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.18, 0.22, 10), bronzeMat);
+      bowl.position.y = 0.88;
+      const emberMat = new THREE.MeshBasicMaterial({ color: THEMES.dawn.brazierGlow });
+      brazierMats.push(emberMat);
+      const ember = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), emberMat);
+      ember.position.y = 0.98;
+
+      pillar.add(plinth, bowl, ember);
+      arenaGroup.add(pillar);
+    }
+
+    // North Wudang Taoist Archway / Gate (z = -13.8m, hero landmark backdrop)
+    const gateGroup = new THREE.Group();
+    gateGroup.position.set(0, -0.4, -14.0);
+    const redWoodMat = new THREE.MeshStandardMaterial({ color: 0x8c2727, roughness: 0.65 });
+    const tealRoofMat = new THREE.MeshStandardMaterial({ color: 0x1d4d54, roughness: 0.55, metalness: 0.15 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xe6b84c, roughness: 0.35, metalness: 0.65, emissive: 0x3a2808 });
+
+    // Stone bridge connecting arena to gate
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.5, 3.6), stoneRimMat);
+    bridge.position.set(0, 0.15, 1.8);
+    gateGroup.add(bridge);
+
+    for (const sx of [-2.4, -1.25, 1.25, 2.4]) {
+      const h = Math.abs(sx) < 2 ? 4.4 : 3.4;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, h, 10), redWoodMat);
+      col.position.set(sx, h * 0.5, 0);
+      gateGroup.add(col);
+    }
+    const mainBeam = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.32, 0.45), redWoodMat);
+    mainBeam.position.set(0, 4.1, 0);
+    const roofMid = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.38, 1.6), tealRoofMat);
+    roofMid.position.set(0, 4.65, 0);
+    const roofTop = new THREE.Mesh(new THREE.ConeGeometry(2.6, 0.95, 4), tealRoofMat);
+    roofTop.rotation.y = Math.PI / 4;
+    roofTop.scale.set(1.3, 1.0, 0.55);
+    roofTop.position.set(0, 5.25, 0);
+    const plaque = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.55, 0.18), goldMat);
+    plaque.position.set(0, 3.65, 0.25);
+
+    // Subtle rotating golden Taiji halo ring behind the gate
+    const haloRing = new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.09, 8, 48), goldMat);
+    haloRing.position.set(0, 3.6, -1.4);
+    gateGroup.add(mainBeam, roofMid, roofTop, plaque, haloRing);
+    scene.add(gateGroup);
+
+    // 360° Layered Wudang Mountain Peaks
+    const peakMat = new THREE.MeshStandardMaterial({ color: THEMES.dawn.peakColor, roughness: 0.95, flatShading: true });
+    const peakGroup = new THREE.Group();
+    for (let i = 0; i < 24; i++) {
+      const ang = (i / 24) * Math.PI * 2;
+      const dist = 36 + (i % 3) * 14;
+      const h = 14 + ((i * 7) % 15);
+      const r = 7 + ((i * 3) % 6);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), peakMat);
+      cone.position.set(Math.cos(ang) * dist, h * 0.35 - 7.5, Math.sin(ang) * dist);
+      cone.rotation.y = i * 0.7;
+      peakGroup.add(cone);
+    }
+    scene.add(peakGroup);
+
+    // Sea of Clouds around the cliff
+    const cloudMat = new THREE.MeshBasicMaterial({
+      color: 0xeaf2ff,
+      transparent: true,
+      opacity: THEMES.dawn.cloudOpacity,
+      depthWrite: false,
+    });
+    const cloudRing = new THREE.Group();
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      const dist = 19 + (i % 3) * 7;
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(5.5 + (i % 3) * 2.2, 10, 8), cloudMat);
+      puff.scale.set(1.8, 0.28, 1.4);
+      puff.position.set(Math.cos(a) * dist, -3.2 - (i % 2) * 0.9, Math.sin(a) * dist);
+      cloudRing.add(puff);
+    }
+    scene.add(cloudRing);
+
+    // Floating Golden Qi Particles
+    const qiCount = 110;
+    const qiPos = new Float32Array(qiCount * 3);
+    for (let i = 0; i < qiCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 2 + Math.random() * 11;
+      qiPos[i * 3] = Math.cos(a) * r;
+      qiPos[i * 3 + 1] = 0.2 + Math.random() * 4.5;
+      qiPos[i * 3 + 2] = Math.sin(a) * r;
+    }
+    const qiGeo = new THREE.BufferGeometry();
+    qiGeo.setAttribute('position', new THREE.BufferAttribute(qiPos, 3));
+    const qiPoints = new THREE.Points(
+      qiGeo,
+      new THREE.PointsMaterial({ color: 0xfde68a, size: 0.09, transparent: true, opacity: 0.72, depthWrite: false })
+    );
+    scene.add(qiPoints);
+
+    // 3. Load Scale Reference Cast (Nuonuo + 3 Cute Dragons)
+    const castGroup = new THREE.Group();
+    scene.add(castGroup);
+    const loader = new GLTFLoader();
+    let nuonuoRef = null;
+    const dragonRefs = [];
+
+    async function loadScaleCast() {
+      try {
+        const [nGltf, hGltf, dGltf] = await Promise.all([
+          loader.loadAsync('./models/female_nuonuo_hybrid.glb'),
+          loader.loadAsync('./models/hair_f01_nuonuo_fitted.glb'),
+          loader.loadAsync('./models/q_gold_dragon_3d.glb'),
+        ]);
+
+        const nRoot = nGltf.scene;
+        nRoot.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+        const hRoot = hGltf.scene;
+        hRoot.position.z -= 0.014;
+        nRoot.add(hRoot);
+        nRoot.scale.setScalar(0.82); // ~1.46m chibi height on arena
+        castGroup.add(nRoot);
+        nuonuoRef = nRoot;
+
+        const dragonTints = [
+          { name: '金龍', color: 0xffd56b, ang: 0.35 },
+          { name: '赤焰龍', color: 0xff6b5b, ang: 2.45 },
+          { name: '冰晶龍', color: 0x67e8f9, ang: 4.55 },
+        ];
+        dragonTints.forEach((cfg, idx) => {
+          const dClone = dGltf.scene.clone(true);
+          dClone.traverse((o) => {
+            if (o.isMesh) {
+              o.castShadow = false;
+              o.receiveShadow = false;
+              o.material = o.material.clone();
+              o.material.color.lerp(new THREE.Color(cfg.color), 0.55);
+            }
+          });
+          const box = new THREE.Box3().setFromObject(dClone);
+          const sz = new THREE.Vector3();
+          box.getSize(sz);
+          const scaleFit = 1.65 / Math.max(sz.x, sz.y, sz.z, 0.001);
+          dClone.scale.setScalar(scaleFit);
+          dClone.updateMatrixWorld(true);
+          const box2 = new THREE.Box3().setFromObject(dClone);
+          dClone.position.set(Math.cos(cfg.ang) * 4.6, -box2.min.y, Math.sin(cfg.ang) * 4.6);
+          dClone.lookAt(0, dClone.position.y, 0);
+          castGroup.add(dClone);
+          dragonRefs.push({ mesh: dClone, baseY: dClone.position.y, phase: idx * 2.1 });
+        });
+
+        document.getElementById('perfHud').innerHTML =
+          `比例尺已載入：<b>糯糯 (中)</b> + <b>3 隻可愛龍 (r=4.6m)</b>｜桌機上限 <b>${IS_MOBILE ? 35 : 45} FPS</b>｜DPR <b>${MAX_DPR.toFixed(2)}</b>`;
+      } catch (e) {
+        document.getElementById('perfHud').textContent = '比例尺載入失敗（僅顯示純場地）';
+        console.warn(e);
+      }
+    }
+    loadScaleCast();
+
+    // 4. Camera State & Presets
+    const camState = {
+      autoOrbit: true,
+      yaw: 0.45,
+      pitch: 0.34,
+      dist: 14.5,
+      targetY: 1.0,
+      targetZ: 0.0,
+    };
+
+    let dragging = false, lastX = 0, lastY = 0;
+    canvasEl.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      lastX = e.clientX; lastY = e.clientY;
+      camState.autoOrbit = false;
+      document.querySelectorAll('#camBtns button[data-cam]').forEach(b => b.classList.remove('active'));
+      canvasEl.setPointerCapture(e.pointerId);
+    });
+    canvasEl.addEventListener('pointerup', () => { dragging = false; });
+    canvasEl.addEventListener('pointercancel', () => { dragging = false; });
+    canvasEl.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      camState.yaw -= (e.clientX - lastX) * 0.0065;
+      camState.pitch = Math.max(0.05, Math.min(1.42, camState.pitch + (e.clientY - lastY) * 0.0055));
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    canvasEl.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camState.dist = Math.max(4.0, Math.min(34.0, camState.dist + e.deltaY * 0.012));
+    }, { passive: false });
+
+    function applyTheme(key) {
+      const t = THEMES[key] || THEMES.dawn;
+      skyUniforms.uTop.value.setHex(t.skyTop);
+      skyUniforms.uMid.value.setHex(t.skyMid);
+      skyUniforms.uBot.value.setHex(t.skyBot);
+      scene.fog.color.setHex(t.fog);
+      scene.fog.density = t.fogDensity;
+      hemiLight.color.setHex(t.hemiSky);
+      hemiLight.groundColor.setHex(t.hemiGround);
+      hemiLight.intensity = t.hemiInt;
+      sunLight.color.setHex(t.sunColor);
+      sunLight.intensity = t.sunInt;
+      sunLight.position.set(...t.sunPos);
+      rimLight.color.setHex(t.rimColor);
+      rimLight.intensity = t.rimInt;
+      floorMat.emissive.setHex(t.taijiEmissive);
+      peakMat.color.setHex(t.peakColor);
+      cloudMat.opacity = t.cloudOpacity;
+      brazierMats.forEach(m => m.color.setHex(t.brazierGlow));
+    }
+    applyTheme('dawn');
+
+    document.getElementById('themeBtns').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-theme]');
+      if (!btn) return;
+      document.querySelectorAll('#themeBtns button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      applyTheme(btn.dataset.theme);
+    });
+
+    document.getElementById('camBtns').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-cam]');
+      if (!btn) return;
+      document.querySelectorAll('#camBtns button[data-cam]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const mode = btn.dataset.cam;
+      if (mode === 'orbit') {
+        camState.autoOrbit = true; camState.pitch = 0.34; camState.dist = 14.5; camState.targetY = 1.0; camState.targetZ = 0.0;
+      } else if (mode === 'combat') {
+        camState.autoOrbit = false; camState.yaw = 0.25; camState.pitch = 0.28; camState.dist = 8.4; camState.targetY = 0.9; camState.targetZ = 0.0;
+      } else if (mode === 'top') {
+        camState.autoOrbit = false; camState.yaw = 0.0; camState.pitch = 1.38; camState.dist = 22.0; camState.targetY = 0.0; camState.targetZ = 0.0;
+      } else if (mode === 'gate') {
+        camState.autoOrbit = false; camState.yaw = 0.12; camState.pitch = 0.16; camState.dist = 13.0; camState.targetY = 2.4; camState.targetZ = -8.0;
+      }
+    });
+
+    document.getElementById('btnCast').onclick = (e) => {
+      castGroup.visible = !castGroup.visible;
+      e.target.textContent = `角色比例尺: ${castGroup.visible ? '開' : '關'}`;
+      e.target.classList.toggle('toggle-on', castGroup.visible);
+    };
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+
+    let lastTs = 0;
+    const startTs = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      if (document.hidden) return;
+      if (now - lastTs < TARGET_FRAME_MS) return;
+      lastTs = now;
+
+      const t = (now - startTs) * 0.001;
+      if (camState.autoOrbit) camState.yaw += 0.0045;
+
+      haloRing.rotation.z = t * 0.18;
+      cloudRing.rotation.y = t * 0.015;
+      qiPoints.rotation.y = t * 0.04;
+
+      if (nuonuoRef && castGroup.visible) {
+        nuonuoRef.position.y = Math.sin(t * 2.4) * 0.015;
+      }
+      for (const d of dragonRefs) {
+        const bounce = Math.abs(Math.sin(t * 3.6 + d.phase)) * 0.16;
+        d.mesh.position.y = d.baseY + bounce;
+        d.mesh.rotation.z = Math.sin(t * 3.6 + d.phase) * 0.07;
+      }
+
+      const cx = camState.dist * Math.cos(camState.pitch) * Math.sin(camState.yaw);
+      const cy = camState.targetY + camState.dist * Math.sin(camState.pitch);
+      const cz = camState.targetZ + camState.dist * Math.cos(camState.pitch) * Math.cos(camState.yaw);
+      camera.position.set(cx, cy, cz);
+      camera.lookAt(0, camState.targetY, camState.targetZ);
+
+      renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
+

@@ -1,0 +1,850 @@
+﻿<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>T_mud 糯糯臉部動態表情 4 路線同框驗收台 (2×2 WebUI)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at 50% 35%, #1e263b 0%, #101522 72%, #080b12 100%);
+      color: #e6ecf8;
+      font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+    }
+    canvas#gl {
+      position: fixed; inset: 0;
+      width: 100%; height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+    canvas#gl:active { cursor: grabbing; }
+
+    .topbar {
+      position: fixed; top: 8px; left: 10px; right: 10px;
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between;
+      padding: 7px 12px;
+      background: rgba(11, 15, 26, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 10px;
+      backdrop-filter: blur(8px);
+      z-index: 20;
+    }
+    .brand { font-size: 13px; font-weight: 700; color: #f6d57a; letter-spacing: 0.3px; }
+    .group { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    button {
+      background: rgba(30, 41, 66, 0.92);
+      color: #dce4f4;
+      border: 1px solid rgba(148, 163, 184, 0.34);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    button:hover { border-color: #93c5fd; color: #fff; }
+    button.active { background: #c88f28; border-color: #fde68a; color: #111522; font-weight: 700; }
+    button.toggle-on { background: #1e4b3a; border-color: #6ee7b7; color: #d1fae5; font-weight: 700; }
+    label.slider-wrap {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; color: #cbd5e1;
+      background: rgba(30, 41, 66, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 6px; padding: 3px 8px;
+    }
+    input[type="range"] { width: 64px; accent-color: #f472b6; }
+
+    .grid-overlay {
+      position: fixed;
+      top: 58px; left: 0; right: 0; bottom: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .grid-overlay.single-mode {
+      grid-template-columns: 1fr;
+      grid-template-rows: 1fr;
+    }
+    .cell {
+      position: relative;
+      border: 1px solid rgba(148, 163, 184, 0.20);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .cell.hidden { display: none; }
+    .cell-head {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+    }
+    .pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.36);
+      color: #f8fafc;
+    }
+    .pill.r1 { border-color: #60a5fa; color: #bfdbfe; }
+    .pill.r2 { border-color: #34d399; color: #a7f3d0; }
+    .pill.r3 { border-color: #f472b6; color: #fbcfe8; }
+    .pill.r4 { border-color: #fbbf24; color: #fef08a; }
+    .zoom-btn {
+      pointer-events: auto;
+      padding: 3px 8px;
+      font-size: 11px;
+      background: rgba(15, 23, 42, 0.85);
+    }
+    .cell-foot {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 6px;
+    }
+    .stats {
+      background: rgba(10, 14, 24, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 10.5px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      font-family: ui-monospace, Consolas, monospace;
+    }
+    .note-tag {
+      background: rgba(15, 23, 42, 0.78);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 10.5px;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+
+  <div class="topbar">
+    <div class="brand">糯糯臉部表情 4 路線實機對比台 (單一 WebGL · 360° 同步旋轉)</div>
+    <div class="group" id="exprButtons">
+      <button data-expr="neutral" class="active">自然待機</button>
+      <button data-expr="happy">開心大笑</button>
+      <button data-expr="closedSmile">閉眼微笑</button>
+      <button data-expr="angry">生氣鼓腮</button>
+      <button data-expr="sad">委屈巴巴</button>
+      <button data-expr="surprised">驚訝張嘴</button>
+      <button data-expr="star">星星眼</button>
+      <button data-expr="talk">說話對嘴</button>
+      <button data-expr="auto">自動輪播</button>
+    </div>
+    <div class="group">
+      <button id="btnCamFront" class="active">正面</button>
+      <button id="btnCam45">45°側臉</button>
+      <button id="btnCam90">90°正側</button>
+      <button id="btnCamNeck">頸部特寫</button>
+      <button id="btnHair" class="toggle-on">頭髮: 開</button>
+      <button id="btnBlink" class="toggle-on">自動眨眼: 開</button>
+      <label class="slider-wrap">腮紅 <input id="blushSlider" type="range" min="0" max="1" step="0.05" value="0.55" /></label>
+    </div>
+  </div>
+
+  <div class="grid-overlay" id="gridOverlay">
+    <div class="cell" id="cell-0">
+      <div class="cell-head">
+        <span class="pill r1">① Blendshape / Morph Target (8 形狀鍵)</span>
+        <button class="zoom-btn" data-zoom="0">放大 360°</button>
+      </div>
+      <div class="cell-foot">
+        <div class="stats" id="stats-0">載入中...</div>
+        <div class="note-tag">純頂點形變 · 臉紅/星星眼受限原烘焙貼圖</div>
+      </div>
+    </div>
+
+    <div class="cell" id="cell-1">
+      <div class="cell-head">
+        <span class="pill r2">② 臉部骨架驅動 Face Rig (12 骨骼)</span>
+        <button class="zoom-btn" data-zoom="1">放大 360°</button>
+      </div>
+      <div class="cell-foot">
+        <div class="stats" id="stats-1">載入中...</div>
+        <div class="note-tag">骨骼旋轉權重 · 省記憶體但微調細膩度較低</div>
+      </div>
+    </div>
+
+    <div class="cell" id="cell-2">
+      <div class="cell-head">
+        <span class="pill r3">③ UV / 動態 Canvas 疊層 (純繪製)</span>
+        <button class="zoom-btn" data-zoom="2">放大 360°</button>
+      </div>
+      <div class="cell-foot">
+        <div class="stats" id="stats-2">載入中...</div>
+        <div class="note-tag">零頂點形變 · 眼神/漫畫符號最銳利 · 434KB</div>
+      </div>
+    </div>
+
+    <div class="cell" id="cell-3">
+      <div class="cell-head">
+        <span class="pill r4">④ 混合架構 Hybrid ★ (8 肌肉鍵 + Canvas + Shader)</span>
+        <button class="zoom-btn" data-zoom="3">放大 360°</button>
+      </div>
+      <div class="cell-foot">
+        <div class="stats" id="stats-3">載入中...</div>
+        <div class="note-tag">Q版肌肉起伏 + 銳利二次元五官 + 陰沉/臉紅遮罩</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from './vendor/GLTFLoader.js';
+
+    const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.innerWidth < 768;
+    const TARGET_FRAME_MS = 1000 / (IS_MOBILE ? 35 : 45);
+    const MAX_DPR = Math.min(window.devicePixelRatio || 1, 1.35);
+
+    const canvasEl = document.getElementById('gl');
+    const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, powerPreference: 'low-power' });
+    renderer.setPixelRatio(MAX_DPR);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = false;
+    renderer.setScissorTest(true);
+
+    const ROUTES = [
+      { id: 0, name: 'Blendshape', url: './models/female_nuonuo_blendshape.glb', bg: 0x161d2f },
+      { id: 1, name: 'FaceRig',    url: './models/female_nuonuo_facerig.glb',    bg: 0x15222b },
+      { id: 2, name: 'CanvasUV',   url: './models/female_nuonuo_blankface.glb',  bg: 0x22182b },
+      { id: 3, name: 'Hybrid',     url: './models/female_nuonuo_hybrid.glb',     bg: 0x1f1e16 },
+    ];
+    const HAIR_URL = './models/hair_f01_nuonuo_fitted.glb';
+
+    // Shared 360 orbit camera state
+    const camState = {
+      yaw: 0.0,
+      pitch: 0.04,
+      dist: 1.15,
+      targetY: 1.44,
+      targetZ: 0.02,
+    };
+
+    const camera = new THREE.PerspectiveCamera(28, 1, 0.05, 25);
+
+    function createPanelScene(bgHex) {
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(bgHex);
+      const hemi = new THREE.HemisphereLight(0xeef5ff, 0x707c92, 1.35);
+      const key = new THREE.DirectionalLight(0xfff5e4, 1.65);
+      key.position.set(1.8, 2.6, 2.8);
+      const rim = new THREE.DirectionalLight(0xbfd8ff, 0.75);
+      rim.position.set(-2.2, 2.0, -2.0);
+      const fill = new THREE.DirectionalLight(0xffffff, 0.45);
+      fill.position.set(0.0, 1.2, 2.4);
+      scene.add(hemi, key, rim, fill);
+      return scene;
+    }
+
+    // Dynamic Canvas Face Painter (for Routes 3 & 4)
+    function createDynamicFaceTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      return { canvas: c, ctx: c.getContext('2d'), tex };
+    }
+
+    function paintDynamicFace(ctx, tex, expr, blinkAmt, talkPhase, blushAmt) {
+      const W = 512, H = 512;
+      ctx.clearRect(0, 0, W, H);
+
+      // Blush cheeks (aligned to cheek_z=1.315 -> py=346, |x|=0.145 -> dx=90)
+      if (blushAmt > 0.01) {
+        const extra = (expr === 'happy' || expr === 'closedSmile' || expr === 'star') ? 0.25 : 0.0;
+        const alpha = Math.min(0.85, blushAmt * 0.65 + extra);
+        for (const cx of [170, 342]) {
+          const grad = ctx.createRadialGradient(cx, 346, 4, cx, 346, 42);
+          grad.addColorStop(0, `rgba(244, 114, 148, ${alpha.toFixed(3)})`);
+          grad.addColorStop(1, 'rgba(244, 114, 148, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(cx, 346, 42, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Eyes (aligned to eye_z=1.395 -> py=294, |x|=0.095 -> 256 +- 59 => 197, 315)
+      const isClosed = expr === 'closedSmile' || blinkAmt > 0.65;
+      for (const side of [-1, 1]) {
+        const ex = 256 + side * 59;
+        const ey = 294;
+
+        if (isClosed) {
+          // Happy curved closed eye ^_^
+          ctx.strokeStyle = '#2d1c15';
+          ctx.lineWidth = 6.5;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          if (expr === 'sad') {
+            ctx.moveTo(ex - 26, ey - 2);
+            ctx.quadraticCurveTo(ex, ey + 10, ex + 26, ey - 2);
+          } else {
+            ctx.moveTo(ex - 28, ey + 6);
+            ctx.quadraticCurveTo(ex, ey - 16, ex + 28, ey + 6);
+          }
+          ctx.stroke();
+        } else {
+          const squashY = Math.max(0.18, 1.0 - blinkAmt * 0.82);
+          const eyeH = (expr === 'surprised' ? 35 : (expr === 'angry' ? 24 : 29)) * squashY;
+          const eyeW = expr === 'surprised' ? 31 : 29;
+
+          // Sclera
+          ctx.fillStyle = '#fdfbfb';
+          ctx.beginPath();
+          ctx.ellipse(ex, ey, eyeW, eyeH, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Iris
+          const irisR = expr === 'surprised' ? 16 : 21;
+          const irisGrad = ctx.createRadialGradient(ex, ey - 3, 4, ex, ey, irisR);
+          if (expr === 'star') {
+            irisGrad.addColorStop(0, '#4f46e5');
+            irisGrad.addColorStop(1, '#1e1b4b');
+          } else {
+            irisGrad.addColorStop(0, '#5a3825');
+            irisGrad.addColorStop(1, '#26140c');
+          }
+          ctx.fillStyle = irisGrad;
+          ctx.beginPath();
+          ctx.ellipse(ex, ey + 1, irisR, irisR * squashY, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Pupil
+          ctx.fillStyle = '#120905';
+          ctx.beginPath();
+          ctx.ellipse(ex, ey + 1, irisR * 0.48, irisR * 0.48 * squashY, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Highlights
+          if (squashY > 0.45) {
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(ex - 7, ey - 7 * squashY, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(ex + 7, ey + 7 * squashY, 2.6, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (expr === 'star') {
+              ctx.fillStyle = '#fde047';
+              ctx.beginPath();
+              for (let i = 0; i < 8; i++) {
+                const ang = (i * Math.PI) / 4;
+                const r = i % 2 === 0 ? 11 : 4.2;
+                const px = ex + Math.cos(ang) * r;
+                const py = ey + Math.sin(ang) * r;
+                if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+              }
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+
+          // Upper Eyelash
+          ctx.strokeStyle = '#24150f';
+          ctx.lineWidth = 6.0;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.ellipse(ex, ey + 1, eyeW, eyeH, 0, Math.PI * 1.08, Math.PI * 1.92);
+          ctx.stroke();
+
+          // Teardrop for sad
+          if (expr === 'sad') {
+            ctx.fillStyle = 'rgba(147, 197, 253, 0.88)';
+            ctx.beginPath();
+            ctx.arc(ex + side * 18, ey + 24, 6.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Eyebrows (brow_z=1.485 -> py=236)
+        const by = expr === 'surprised' ? 222 : (expr === 'angry' ? 244 : 236);
+        ctx.strokeStyle = '#3b261a';
+        ctx.lineWidth = 5.0;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        if (expr === 'angry') {
+          ctx.moveTo(ex - side * 22, by + 6);
+          ctx.lineTo(ex + side * 22, by - 7);
+        } else if (expr === 'sad') {
+          ctx.moveTo(ex - side * 22, by - 5);
+          ctx.lineTo(ex + side * 22, by + 8);
+        } else {
+          ctx.moveTo(ex - 22, by + 2);
+          ctx.quadraticCurveTo(ex, by - 6, ex + 22, by + 2);
+        }
+        ctx.stroke();
+      }
+
+      // Cute Nose Dot (z=1.325 -> py=339)
+      ctx.fillStyle = 'rgba(186, 108, 92, 0.42)';
+      ctx.beginPath();
+      ctx.ellipse(256, 339, 5, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Mouth (mouth_z=1.262 -> py=380)
+      const my = 380;
+      ctx.strokeStyle = '#8b3a2b';
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = 'round';
+      if (expr === 'happy' || expr === 'star') {
+        ctx.fillStyle = '#e16b78';
+        ctx.beginPath();
+        ctx.moveTo(234, my - 3);
+        ctx.quadraticCurveTo(256, my + 24, 278, my - 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (expr === 'surprised') {
+        ctx.fillStyle = '#d96370';
+        ctx.beginPath();
+        ctx.ellipse(256, my + 4, 11, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (expr === 'talk') {
+        const open = 3 + Math.abs(Math.sin(talkPhase * 11.0)) * 12;
+        ctx.fillStyle = '#d96370';
+        ctx.beginPath();
+        ctx.ellipse(256, my + 2, 14, open, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (expr === 'angry') {
+        ctx.beginPath();
+        ctx.moveTo(241, my + 4);
+        ctx.quadraticCurveTo(256, my - 5, 271, my + 4);
+        ctx.stroke();
+      } else if (expr === 'sad') {
+        ctx.beginPath();
+        ctx.moveTo(242, my + 6);
+        ctx.quadraticCurveTo(256, my - 6, 270, my + 6);
+        ctx.stroke();
+      } else {
+        // Gentle peach smile
+        ctx.beginPath();
+        ctx.moveTo(238, my - 1);
+        ctx.quadraticCurveTo(256, my + 10, 274, my - 1);
+        ctx.stroke();
+      }
+
+      tex.needsUpdate = true;
+    }
+
+    function injectFrontProjectedFaceShader(material, faceTex) {
+      const uniforms = {
+        uFaceMap: { value: faceTex },
+        uGloomAmount: { value: 0.0 },
+      };
+      material.userData.faceUniforms = uniforms;
+      material.onBeforeCompile = (shader) => {
+        shader.uniforms.uFaceMap = uniforms.uFaceMap;
+        shader.uniforms.uGloomAmount = uniforms.uGloomAmount;
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vLocalPos;\nvarying vec3 vLocalNorm;')
+          .replace('#include <project_vertex>', 'vLocalPos = transformed;\nvLocalNorm = objectNormal;\n#include <project_vertex>');
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform sampler2D uFaceMap;\nuniform float uGloomAmount;\nvarying vec3 vLocalPos;\nvarying vec3 vLocalNorm;')
+          .replace('#include <map_fragment>', `#include <map_fragment>
+            float faceU = 0.500 + vLocalPos.x * 1.2138;
+            float faceV = 0.155 + (vLocalPos.y - 1.18) * 1.2583;
+            float nMask = smoothstep(0.15, 0.45, vLocalNorm.z);
+            float yMask = smoothstep(1.19, 1.25, vLocalPos.y);
+            float xMask = 1.0 - smoothstep(0.24, 0.28, abs(vLocalPos.x));
+            float uvBounds = step(0.0, faceU) * step(faceU, 1.0) * step(0.0, faceV) * step(faceV, 1.0);
+            vec4 faceTexel = texture2D(uFaceMap, vec2(clamp(faceU, 0.0, 1.0), clamp(faceV, 0.0, 1.0)));
+            float faceMask = clamp(nMask * yMask * xMask * uvBounds * faceTexel.a, 0.0, 1.0);
+            diffuseColor.rgb = mix(diffuseColor.rgb, faceTexel.rgb, faceMask);
+            float gloomY = smoothstep(1.42, 1.56, vLocalPos.y) * (1.0 - smoothstep(1.62, 1.72, vLocalPos.y));
+            float gloomMask = nMask * xMask * gloomY * uGloomAmount;
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.55, 0.58, 0.72), gloomMask * 0.65);
+          `);
+      };
+      material.needsUpdate = true;
+      return uniforms;
+    }
+
+    // Target parameter presets for Blendshape & Hybrid
+    function getMorphTargetsForExpr(expr, blinkAmt, talkPhase) {
+      const m = { blink: blinkAmt, smile: 0, browUp: 0, browAngry: 0, cheekPuff: 0, jawOpen: 0, mouthWide: 0, sad: 0 };
+      if (expr === 'happy')       { m.smile = 1.0; m.browUp = 0.4; m.mouthWide = 0.55; m.jawOpen = 0.35; }
+      else if (expr === 'closedSmile') { m.blink = 1.0; m.smile = 1.0; m.browUp = 0.25; }
+      else if (expr === 'angry')  { m.browAngry = 1.0; m.cheekPuff = 0.95; }
+      else if (expr === 'sad')    { m.sad = 1.0; m.blink = Math.max(blinkAmt, 0.22); }
+      else if (expr === 'surprised') { m.browUp = 1.0; m.jawOpen = 0.95; }
+      else if (expr === 'star')   { m.smile = 0.85; m.browUp = 0.75; m.jawOpen = 0.45; }
+      else if (expr === 'talk')   { m.jawOpen = 0.20 + Math.abs(Math.sin(talkPhase * 11.0)) * 0.65; m.mouthWide = 0.35; }
+      return m;
+    }
+
+    // Target parameter presets for 12-Bone Face Rig (rotations in radians)
+    function getBoneTargetsForExpr(expr, blinkAmt, talkPhase) {
+      const b = {
+        Jaw: [0, 0, 0],
+        Brow_L: [0, 0, 0], Brow_R: [0, 0, 0],
+        Eyelid_L: [0, 0, 0], Eyelid_R: [0, 0, 0],
+        Cheek_L: [0, 0, 0], Cheek_R: [0, 0, 0],
+        MouthCorner_L: [0, 0, 0], MouthCorner_R: [0, 0, 0],
+        Nose: [0, 0, 0],
+      };
+      b.Eyelid_L[0] = blinkAmt * 0.32;
+      b.Eyelid_R[0] = blinkAmt * 0.32;
+      if (expr === 'happy' || expr === 'star') {
+        b.MouthCorner_L[0] = -0.26; b.MouthCorner_R[0] = -0.26;
+        b.Cheek_L[0] = -0.18; b.Cheek_R[0] = -0.18;
+        b.Brow_L[0] = -0.14; b.Brow_R[0] = -0.14;
+        b.Jaw[0] = 0.14;
+      } else if (expr === 'closedSmile') {
+        b.Eyelid_L[0] = 0.35; b.Eyelid_R[0] = 0.35;
+        b.MouthCorner_L[0] = -0.28; b.MouthCorner_R[0] = -0.28;
+        b.Cheek_L[0] = -0.16; b.Cheek_R[0] = -0.16;
+      } else if (expr === 'angry') {
+        b.Brow_L = [0.24, 0, -0.20]; b.Brow_R = [0.24, 0, 0.20];
+        b.Cheek_L[2] = -0.22; b.Cheek_R[2] = 0.22;
+        b.Nose[0] = -0.10;
+      } else if (expr === 'sad') {
+        b.Brow_L = [0.16, 0, 0.22]; b.Brow_R = [0.16, 0, -0.22];
+        b.MouthCorner_L[0] = 0.24; b.MouthCorner_R[0] = 0.24;
+      } else if (expr === 'surprised') {
+        b.Brow_L[0] = -0.28; b.Brow_R[0] = -0.28;
+        b.Jaw[0] = 0.32;
+      } else if (expr === 'talk') {
+        b.Jaw[0] = 0.08 + Math.abs(Math.sin(talkPhase * 11.0)) * 0.24;
+      }
+      return b;
+    }
+
+    const loader = new GLTFLoader();
+    const panels = [];
+    let hairTemplate = null;
+    let showHair = true;
+    let autoBlink = true;
+    let blushAmount = 0.55;
+    let currentExpr = 'neutral';
+    let autoCycle = false;
+    let zoomPanel = -1; // -1 = 2x2 grid, 0..3 = single fullscreen
+
+    const CYCLE_LIST = ['neutral', 'happy', 'closedSmile', 'angry', 'sad', 'surprised', 'star', 'talk'];
+
+    async function loadAllPanels() {
+      // Load hair template first
+      try {
+        const hGltf = await loader.loadAsync(HAIR_URL);
+        hairTemplate = hGltf.scene;
+        hairTemplate.traverse((o) => {
+          if (o.isMesh) {
+            o.castShadow = false;
+            o.receiveShadow = false;
+          }
+        });
+      } catch (e) {
+        console.warn('Hair load failed:', e);
+      }
+
+      await Promise.all(ROUTES.map(async (r) => {
+        const scene = createPanelScene(r.bg);
+        const resp = await fetch(r.url);
+        const buf = await resp.arrayBuffer();
+        const sizeKb = (buf.byteLength / 1024).toFixed(1);
+        const gltf = await new Promise((res, rej) => loader.parse(buf, '', res, rej));
+        const root = gltf.scene;
+
+        let vertCount = 0;
+        let morphCount = 0;
+        let boneCount = 0;
+        let mainMesh = null;
+        const bones = {};
+
+        root.traverse((o) => {
+          if (o.isBone) {
+            bones[o.name] = o;
+            boneCount++;
+          }
+          if (o.isMesh) {
+            o.castShadow = false;
+            o.receiveShadow = false;
+            if (!mainMesh) mainMesh = o;
+            if (o.geometry?.attributes?.position) vertCount += o.geometry.attributes.position.count;
+            if (o.morphTargetInfluences) morphCount = Math.max(morphCount, o.morphTargetInfluences.length);
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            for (const m of mats) {
+              if (!m) continue;
+              m.metalness = 0.0;
+              m.roughness = 0.72;
+            }
+          }
+        });
+
+        // Save rest bone rotations
+        const restRot = {};
+        for (const [k, b] of Object.entries(bones)) {
+          restRot[k] = b.rotation.clone();
+        }
+
+        let faceCanvas = null;
+        let faceUniforms = null;
+        if (r.id === 2 || r.id === 3) {
+          faceCanvas = createDynamicFaceTexture();
+          paintDynamicFace(faceCanvas.ctx, faceCanvas.tex, 'neutral', 0, 0, blushAmount);
+          const mat = Array.isArray(mainMesh.material) ? mainMesh.material[0] : mainMesh.material;
+          faceUniforms = injectFrontProjectedFaceShader(mat, faceCanvas.tex);
+        }
+
+        let hairClone = null;
+        if (hairTemplate) {
+          hairClone = hairTemplate.clone(true);
+          hairClone.position.y += 0.0;
+          hairClone.position.z -= 0.014; // Match coaxial neck shift hair_delta_y=0.0144 (Z- in glTF Y-up)
+          hairClone.visible = showHair;
+          scene.add(hairClone);
+        }
+
+        scene.add(root);
+
+        panels[r.id] = {
+          id: r.id,
+          scene,
+          root,
+          mainMesh,
+          bones,
+          restRot,
+          hairClone,
+          faceCanvas,
+          faceUniforms,
+          sizeKb,
+          vertCount,
+          morphCount,
+          boneCount,
+          emaMorphs: {},
+          emaBones: {},
+          lastCanvasKey: '',
+          updateMs: 0,
+        };
+
+        document.getElementById(`stats-${r.id}`).innerHTML =
+          `GLB: <b>${sizeKb} KB</b> | Verts: <b>${vertCount}</b><br>` +
+          `Morphs: <b>${morphCount}</b> | Bones: <b>${boneCount}</b> | <span id="ms-${r.id}">0.00</span> ms`;
+      }));
+    }
+
+    loadAllPanels();
+
+    // Pointer 360 orbit controls
+    let dragging = false;
+    let lastX = 0, lastY = 0;
+    canvasEl.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; canvasEl.setPointerCapture(e.pointerId); });
+    canvasEl.addEventListener('pointerup', () => { dragging = false; });
+    canvasEl.addEventListener('pointercancel', () => { dragging = false; });
+    canvasEl.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      camState.yaw -= dx * 0.008;
+      camState.pitch = Math.max(-0.55, Math.min(0.65, camState.pitch + dy * 0.006));
+    });
+    canvasEl.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camState.dist = Math.max(0.68, Math.min(2.6, camState.dist + e.deltaY * 0.0012));
+    }, { passive: false });
+
+    // UI Controls
+    document.getElementById('exprButtons').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-expr]');
+      if (!btn) return;
+      document.querySelectorAll('#exprButtons button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const val = btn.dataset.expr;
+      if (val === 'auto') {
+        autoCycle = true;
+      } else {
+        autoCycle = false;
+        currentExpr = val;
+      }
+    });
+
+    function setCamPreset(yaw, pitch, dist, targetY) {
+      camState.yaw = yaw; camState.pitch = pitch; camState.dist = dist; camState.targetY = targetY;
+      ['btnCamFront', 'btnCam45', 'btnCam90', 'btnCamNeck'].forEach(id => document.getElementById(id).classList.remove('active'));
+    }
+    document.getElementById('btnCamFront').onclick = (e) => { setCamPreset(0.0, 0.04, 1.15, 1.44); e.target.classList.add('active'); };
+    document.getElementById('btnCam45').onclick    = (e) => { setCamPreset(0.68, 0.06, 1.15, 1.44); e.target.classList.add('active'); };
+    document.getElementById('btnCam90').onclick    = (e) => { setCamPreset(1.57, 0.02, 1.15, 1.44); e.target.classList.add('active'); };
+    document.getElementById('btnCamNeck').onclick  = (e) => { setCamPreset(1.15, -0.05, 0.85, 1.24); e.target.classList.add('active'); };
+
+    document.getElementById('btnHair').onclick = (e) => {
+      showHair = !showHair;
+      e.target.textContent = `頭髮: ${showHair ? '開' : '關'}`;
+      e.target.classList.toggle('toggle-on', showHair);
+      panels.forEach(p => { if (p?.hairClone) p.hairClone.visible = showHair; });
+    };
+    document.getElementById('btnBlink').onclick = (e) => {
+      autoBlink = !autoBlink;
+      e.target.textContent = `自動眨眼: ${autoBlink ? '開' : '關'}`;
+      e.target.classList.toggle('toggle-on', autoBlink);
+    };
+    document.getElementById('blushSlider').oninput = (e) => {
+      blushAmount = parseFloat(e.target.value);
+    };
+
+    document.querySelectorAll('.zoom-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.dataset.zoom, 10);
+        const overlay = document.getElementById('gridOverlay');
+        if (zoomPanel === idx) {
+          zoomPanel = -1;
+          overlay.classList.remove('single-mode');
+          document.querySelectorAll('.cell').forEach(c => c.classList.remove('hidden'));
+          document.querySelectorAll('.zoom-btn').forEach(b => b.textContent = '放大 360°');
+        } else {
+          zoomPanel = idx;
+          overlay.classList.add('single-mode');
+          document.querySelectorAll('.cell').forEach((c, ci) => c.classList.toggle('hidden', ci !== idx));
+          btn.textContent = '返回四宮格';
+        }
+      });
+    });
+
+    function resizeIfNeeded() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      if (canvasEl.width !== Math.floor(w * MAX_DPR) || canvasEl.height !== Math.floor(h * MAX_DPR)) {
+        renderer.setSize(w, h, false);
+      }
+    }
+
+    let lastRenderTs = 0;
+    let startTs = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      if (document.hidden) return;
+      if (now - lastRenderTs < TARGET_FRAME_MS) return;
+      lastRenderTs = now;
+
+      resizeIfNeeded();
+      const elapsed = (now - startTs) * 0.001;
+
+      if (autoCycle) {
+        currentExpr = CYCLE_LIST[Math.floor(elapsed / 2.2) % CYCLE_LIST.length];
+      }
+
+      // Natural periodic blink
+      let blinkAmt = 0.0;
+      if (autoBlink) {
+        const cycle = elapsed % 3.4;
+        if (cycle < 0.16) blinkAmt = Math.sin((cycle / 0.16) * Math.PI);
+      }
+
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const topOffset = 58;
+      const availH = Math.max(200, h - topOffset);
+
+      // Update camera position from shared orbit state
+      const cx = camState.dist * Math.cos(camState.pitch) * Math.sin(camState.yaw);
+      const cy = camState.targetY + camState.dist * Math.sin(camState.pitch);
+      const cz = camState.targetZ + camState.dist * Math.cos(camState.pitch) * Math.cos(camState.yaw);
+      camera.position.set(cx, cy, cz);
+      camera.lookAt(0, camState.targetY, camState.targetZ);
+
+      const activeIds = zoomPanel >= 0 ? [zoomPanel] : [0, 1, 2, 3];
+      for (const id of activeIds) {
+        const p = panels[id];
+        if (!p) continue;
+
+        const t0 = performance.now();
+        // Update panel animation
+        if (id === 0 || id === 3) {
+          const targets = getMorphTargetsForExpr(currentExpr, blinkAmt, elapsed);
+          const dict = p.mainMesh.morphTargetDictionary || {};
+          const inf = p.mainMesh.morphTargetInfluences || [];
+          for (const [k, tv] of Object.entries(targets)) {
+            const idx = dict[k];
+            if (idx === undefined) continue;
+            const prev = p.emaMorphs[k] || 0;
+            const next = prev + (tv - prev) * 0.24;
+            p.emaMorphs[k] = next;
+            inf[idx] = next;
+          }
+        }
+        if (id === 1) {
+          const targets = getBoneTargetsForExpr(currentExpr, blinkAmt, elapsed);
+          for (const [bName, rotArr] of Object.entries(targets)) {
+            const bone = p.bones[bName];
+            const rest = p.restRot[bName];
+            if (!bone || !rest) continue;
+            const prev = p.emaBones[bName] || [0, 0, 0];
+            const next = [
+              prev[0] + (rotArr[0] - prev[0]) * 0.24,
+              prev[1] + (rotArr[1] - prev[1]) * 0.24,
+              prev[2] + (rotArr[2] - prev[2]) * 0.24,
+            ];
+            p.emaBones[bName] = next;
+            bone.rotation.set(rest.x + next[0], rest.y + next[1], rest.z + next[2]);
+          }
+        }
+        if (id === 2 || id === 3) {
+          const qBlink = Math.round(blinkAmt * 10) / 10;
+          const qTalk = currentExpr === 'talk' ? Math.round(elapsed * 18) : 0;
+          const qBlush = Math.round(blushAmount * 20) / 20;
+          const key = `${currentExpr}|${qBlink}|${qTalk}|${qBlush}`;
+          if (p.lastCanvasKey !== key) {
+            p.lastCanvasKey = key;
+            paintDynamicFace(p.faceCanvas.ctx, p.faceCanvas.tex, currentExpr, blinkAmt, elapsed, blushAmount);
+          }
+          if (p.faceUniforms) {
+            const targetGloom = (currentExpr === 'angry' || currentExpr === 'sad') ? 1.0 : 0.0;
+            p.faceUniforms.uGloomAmount.value += (targetGloom - p.faceUniforms.uGloomAmount.value) * 0.2;
+          }
+        }
+
+        const dtMs = performance.now() - t0;
+        p.updateMs = p.updateMs * 0.85 + dtMs * 0.15;
+        const msEl = document.getElementById(`ms-${id}`);
+        if (msEl) msEl.textContent = p.updateMs.toFixed(2);
+
+        // Compute viewport rectangle (WebGL origin is bottom-left)
+        let vx, vy, vw, vh;
+        if (zoomPanel >= 0) {
+          vx = 0; vy = 0; vw = w; vh = availH;
+        } else {
+          const col = id % 2;
+          const row = Math.floor(id / 2); // 0=top, 1=bottom
+          vw = Math.floor(w / 2);
+          vh = Math.floor(availH / 2);
+          vx = col * vw;
+          vy = (1 - row) * vh;
+        }
+        camera.aspect = vw / Math.max(1, vh);
+        camera.updateProjectionMatrix();
+        renderer.setViewport(vx, vy, vw, vh);
+        renderer.setScissor(vx, vy, vw, vh);
+        renderer.render(p.scene, camera);
+      }
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
+
