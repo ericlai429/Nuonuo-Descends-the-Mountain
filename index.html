@@ -2792,6 +2792,10 @@
       showCallout(on ? '🎵 武當古箏洞簫 BGM：已開啟（0 流量即時合成）' : '🎵 武當 BGM：已靜音');
     };
     _playerReady = true;
+    player.autoDemo = true;
+    player.demoBellTimer = 15.0;
+    const adInitBtn = document.getElementById('btnAutoDemo');
+    if (adInitBtn) { adInitBtn.classList.add('active'); adInitBtn.textContent = '自動演示中'; }
     syncViewportLayout();
     const _poleR = new THREE.Vector3(-0.55, -0.65, -0.52).normalize();
     const _poleL = new THREE.Vector3(0.55, -0.65, -0.52).normalize();
