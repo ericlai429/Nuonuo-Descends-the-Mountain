@@ -734,36 +734,36 @@
       const cB = document.createElement('canvas'); cB.width = W; cB.height = H;
       const gB = cB.getContext('2d');
 
-      // Matte weathered charcoal-slate iron base
+      // Matte weathered forged-steel base with sunlit honed bevels
       const grad = gA.createLinearGradient(0, 0, W, 0);
-      grad.addColorStop(0.00, '#5a636e'); // worn beveled edge
-      grad.addColorStop(0.14, '#363d46');
-      grad.addColorStop(0.50, '#2a3038'); // dark central fuller
-      grad.addColorStop(0.86, '#363d46');
-      grad.addColorStop(1.00, '#5a636e');
+      grad.addColorStop(0.00, '#b4c0ce'); // honed sunlit beveled edge
+      grad.addColorStop(0.14, '#6d7887');
+      grad.addColorStop(0.50, '#4d5664'); // weathered dark steel center
+      grad.addColorStop(0.86, '#6d7887');
+      grad.addColorStop(1.00, '#b4c0ce');
       gA.fillStyle = grad; gA.fillRect(0, 0, W, H);
 
       gB.fillStyle = '#808080'; gB.fillRect(0, 0, W, H);
 
-      // Hammered dark-iron mottling & weathered grain
+      // Hammered iron mottling & weathered grain
       for (let i = 0; i < 420; i++) {
         const x = (Math.sin(i * 12.9898) * 0.5 + 0.5) * W;
         const y = (Math.cos(i * 78.233) * 0.5 + 0.5) * H;
         const r = 8 + (i % 24);
-        const shade = (i % 2 === 0) ? 'rgba(20, 24, 30, 0.18)' : 'rgba(110, 122, 136, 0.12)';
+        const shade = (i % 2 === 0) ? 'rgba(28, 34, 44, 0.16)' : 'rgba(190, 205, 222, 0.18)';
         gA.fillStyle = shade;
         gA.beginPath(); gA.ellipse(x, y, r, r * 1.4, 0, 0, Math.PI * 2); gA.fill();
         gB.fillStyle = (i % 2 === 0) ? 'rgba(40,40,40,0.20)' : 'rgba(210,210,210,0.16)';
         gB.beginPath(); gB.ellipse(x, y, r * 0.8, r * 1.1, 0, 0, Math.PI * 2); gB.fill();
       }
 
-      // Recessed dark central fuller + subtle etched ancient scroll markings
-      gA.fillStyle = 'rgba(18, 22, 28, 0.55)';
+      // Recessed dark central fuller + etched ancient scroll markings
+      gA.fillStyle = 'rgba(32, 38, 48, 0.42)';
       gA.fillRect(W * 0.43, H * 0.08, W * 0.14, H * 0.72);
       gB.fillStyle = '#383838';
       gB.fillRect(W * 0.44, H * 0.08, W * 0.12, H * 0.72);
 
-      gA.strokeStyle = 'rgba(130, 145, 162, 0.28)';
+      gA.strokeStyle = 'rgba(195, 210, 228, 0.46)';
       gA.lineWidth = 3;
       gB.strokeStyle = 'rgba(30, 30, 30, 0.55)';
       gB.lineWidth = 3;
@@ -839,12 +839,12 @@
 
       const bladeMat = new THREE.MeshStandardMaterial({
         map: ironTex.map, bumpMap: ironTex.bumpMap, bumpScale: 0.025,
-        color: 0xffffff, metalness: 0.48, roughness: 0.54, emissive: new THREE.Color(0x000000),
+        color: 0xffffff, metalness: 0.22, roughness: 0.36, emissive: new THREE.Color(0x161d28),
       });
       const bladeMesh = new THREE.Mesh(bladeGeo, bladeMat);
 
-      // Subtle dark-iron central spine rib (matte weathered iron, no flashy gold!)
-      const darkIronMat = new THREE.MeshStandardMaterial({ color: 0x262b33, metalness: 0.52, roughness: 0.58 });
+      // Subtle dark-iron central spine rib (with balanced specular sheen)
+      const darkIronMat = new THREE.MeshStandardMaterial({ color: 0x525c6b, metalness: 0.25, roughness: 0.40, emissive: new THREE.Color(0x101620) });
       const spineMesh = new THREE.Mesh(new THREE.BoxGeometry(0.042, 1.12, 0.072), darkIronMat);
       spineMesh.position.y = 0.72;
 
@@ -863,8 +863,8 @@
 
       const bladeBase = new THREE.Object3D(); bladeBase.position.set(0, 0.18, 0);
       const bladeTip = new THREE.Object3D(); bladeTip.position.set(0, 1.62, 0);
-      const hiltAnchor = new THREE.Object3D(); hiltAnchor.position.set(0, -0.02, 0);
-      const offhandAnchor = new THREE.Object3D(); offhandAnchor.position.set(0, -0.15, 0);
+      const hiltAnchor = new THREE.Object3D(); hiltAnchor.position.set(0, -0.05, 0);
+      const offhandAnchor = new THREE.Object3D(); offhandAnchor.position.set(0, -0.16, 0);
       grp.add(bladeBase, bladeTip, hiltAnchor, offhandAnchor);
 
       return { group: grp, bladeMat, bladeBase, bladeTip, hiltAnchor, offhandAnchor };
@@ -1320,15 +1320,15 @@
     player.rollPivot.position.set(0, 0.62, 0);
     player.group.add(player.rollPivot);
 
-    // Waist Bronze Bell on right hip
-    const bellCord = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.015, 6, 18), new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.5 }));
-    bellCord.rotation.x = Math.PI / 2; bellCord.position.set(0, 0.60 - 0.62, 0);
+    // Waist Bronze Bell on right hip (snug to waist, no hip bulge!)
+    const bellCord = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.010, 6, 18), new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.5 }));
+    bellCord.rotation.x = Math.PI / 2; bellCord.position.set(0, -0.02, 0);
     player.rollPivot.add(bellCord);
-    player.bellPivot.position.set(-0.20, 0.58 - 0.62, 0.08);
-    const bellBall = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), new THREE.MeshStandardMaterial({ color: 0xd8a23c, metalness: 0.65, roughness: 0.28 }));
-    bellBall.position.y = -0.06;
-    const bellTassel = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.09, 6), new THREE.MeshStandardMaterial({ color: 0xc93838, roughness: 0.7 }));
-    bellTassel.position.y = -0.14;
+    player.bellPivot.position.set(-0.125, -0.02, 0.04);
+    const bellBall = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), new THREE.MeshStandardMaterial({ color: 0xd8a23c, metalness: 0.65, roughness: 0.28 }));
+    bellBall.position.y = -0.038;
+    const bellTassel = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.06, 6), new THREE.MeshStandardMaterial({ color: 0xc93838, roughness: 0.7 }));
+    bellTassel.position.y = -0.088;
     player.bellPivot.add(bellBall, bellTassel);
     player.rollPivot.add(player.bellPivot);
     scene.add(player.group);
@@ -1509,6 +1509,11 @@
       nRoot.scale.setScalar(0.84);
       player.rollPivot.add(nRoot);
       player.meshRoot = nRoot;
+      if (player.bones.pelvis) {
+        bellCord.position.set(0, 0.04, 0);
+        player.bellPivot.position.set(-0.13, 0.02, 0.04);
+        player.bones.pelvis.add(bellCord, player.bellPivot);
+      }
 
       // Weapon-Driven Greatsword Mount in nRoot space (zero tilted forearm axes!)
       player.sword.group.scale.setScalar(1.06);
@@ -2561,6 +2566,40 @@
         const poleR = _poleR.clone().applyQuaternion(qTorCum);
         solveTwoBoneArmIK('rightUpperArm', 'rightForearm', qTorWorld, qTorCum, hiltTarget, poleR, player.armLen.ru, player.armLen.rf, 1.0);
 
+        // Lock hilt midpoint (y = -0.05) directly into right-hand palm (虎口)
+        if (b.rightForearm && inkTaijiState.swordPhase === 'idle') {
+          nRoot.updateMatrixWorld(true);
+          const rfPos = b.rightForearm.getWorldPosition(new THREE.Vector3());
+          const rfDir = new THREE.Vector3(0, 1, 0).applyQuaternion(b.rightForearm.getWorldQuaternion(new THREE.Quaternion())).normalize();
+          if (b.rightUpperArm) {
+            const ruPos = b.rightUpperArm.getWorldPosition(new THREE.Vector3());
+            if (rfDir.dot(rfPos.clone().sub(ruPos)) < 0) rfDir.negate();
+          }
+          const palmW = rfPos.addScaledVector(rfDir, player.armLen.rf * 0.84 * 0.92);
+          const hiltNowW = player.sword.hiltAnchor.getWorldPosition(new THREE.Vector3());
+          const shiftW = palmW.sub(hiltNowW);
+          const nRootInvQ = nRoot.getWorldQuaternion(new THREE.Quaternion()).invert();
+          const shiftLocal = shiftW.applyQuaternion(nRootInvQ).divideScalar(nRoot.scale.x || 1);
+          player.weaponMount.position.add(shiftLocal);
+          if ((s === 'idle' || s === 'move') && player.onGround) {
+            player.weaponMount.updateMatrixWorld(true);
+            const hiltW = player.weaponMount.getWorldPosition(new THREE.Vector3());
+            const tipW = player.sword.bladeTip.getWorldPosition(new THREE.Vector3());
+            const vCur = tipW.clone().sub(hiltW);
+            const L = vCur.length();
+            const hLen = Math.hypot(vCur.x, vCur.z);
+            if (L > 0.3 && hLen > 0.05) {
+              const targetTipY = 0.03;
+              const dy = Math.max(-L * 0.96, Math.min(L * 0.96, targetTipY - hiltW.y));
+              const newHLen = Math.sqrt(Math.max(0.001, L * L - dy * dy));
+              const vTgt = new THREE.Vector3(vCur.x * (newHLen / hLen), dy, vCur.z * (newHLen / hLen)).normalize();
+              const qFix = new THREE.Quaternion().setFromUnitVectors(vCur.clone().normalize(), vTgt);
+              const wQ = player.weaponMount.getWorldQuaternion(new THREE.Quaternion());
+              player.weaponMount.quaternion.copy(nRoot.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(qFix).multiply(wQ));
+            }
+          }
+        }
+
         const twoHanded = !(s === 'idle' || s === 'move' || s === 'roll' || !player.onGround) || (s === 'spinDrag') || (s === 'evade');
         if (twoHanded) {
           const leftTarget = player.sword.offhandAnchor.getWorldPosition(new THREE.Vector3());
@@ -2840,7 +2879,7 @@
       solveTwoBoneArmIK('leftUpperArm', 'leftForearm', qTorWorld, qTorCum, leftTarget, poleL, player.armLen.lu, player.armLen.lf, 0.72);
 
       player.sword.bladeMat.emissive.setHex(
-        player.chargeTier === 3 ? 0xef4444 : (player.chargeTier === 2 ? 0xf59e0b : (player.chargeTier === 1 ? 0x38bdf8 : 0x000000))
+        player.chargeTier === 3 ? 0xef4444 : (player.chargeTier === 2 ? 0xf59e0b : (player.chargeTier === 1 ? 0x38bdf8 : 0x161d28))
       );
     }
 
